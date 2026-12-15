@@ -36,17 +36,17 @@ endpoint, including the error cases.
 
 ## Endpoints
 
-| Method | Path                     | Notes                                                            |
-| ------ | ------------------------ | ---------------------------------------------------------------- |
-| GET    | `/health`                | DB ping; 503 when the database is down                           |
-| POST   | `/bookings`              | Create (status `requested`); 201 + `Location`                    |
-| GET    | `/bookings`              | `status`, `priority` (comma lists), `active`, `page`, `pageSize` |
-| POST   | `/bookings/:id/assign`   | Nearest suitable ambulance, race-safe; no body                   |
-| PATCH  | `/bookings/:id/status`   | `{ status, reason? }`: next status or cancel                     |
-| GET    | `/bookings/:id`          | Booking + status history                                         |
-| GET    | `/ambulances`            | `status`, `type` filters; `currentBookingId` when on a trip      |
-| GET    | `/hospitals`             | Options for the create form                                      |
-| GET    | `/docs`, `/openapi.json` | Swagger UI and the OpenAPI spec                                  |
+| Method | Path                     | Notes                                                                                 |
+| ------ | ------------------------ | ------------------------------------------------------------------------------------- |
+| GET    | `/health`                | DB ping; 503 when the database is down                                                |
+| POST   | `/bookings`              | Create (status `requested`); 201 + `Location`                                         |
+| GET    | `/bookings`              | `status`, `priority` (comma lists), `active`, `q` (name or phone), `page`, `pageSize` |
+| POST   | `/bookings/:id/assign`   | Nearest suitable ambulance, race-safe; no body                                        |
+| PATCH  | `/bookings/:id/status`   | `{ status, reason? }`: next status or cancel                                          |
+| GET    | `/bookings/:id`          | Booking + status history                                                              |
+| GET    | `/ambulances`            | `status`, `type` filters; `currentBookingId` when on a trip                           |
+| GET    | `/hospitals`             | Options for the create form                                                           |
+| GET    | `/docs`, `/openapi.json` | Swagger UI and the OpenAPI spec                                                       |
 
 Every error uses one envelope:
 

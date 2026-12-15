@@ -96,6 +96,9 @@ GET {{base}}/bookings?active=true&pageSize=100
 ### Filters + pagination
 GET {{base}}/bookings?status=requested,assigned&priority=critical,urgent&page=1&pageSize=5
 
+### Search by patient name or phone (digits, any format)
+GET {{base}}/bookings?active=true&q=98480
+
 ### 409 POSSIBLE_DUPLICATE: same phone as the critical booking above, ~100 m away
 POST {{base}}/bookings
 Content-Type: application/json

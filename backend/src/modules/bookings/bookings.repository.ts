@@ -127,6 +127,8 @@ export interface BookingFilter {
   priorities: BookingPriority[] | null;
   /** true: only bookings that are not completed or cancelled. */
   activeOnly: boolean;
+  /** Name or phone search; patterns are already LIKE-escaped. */
+  search: { namePattern: string; phonePattern: string | null } | null;
 }
 
 /**
@@ -137,19 +139,28 @@ export interface BookingFilter {
 const FILTER_WHERE = `
   WHERE ($1::booking_status[] IS NULL OR b.status = ANY($1))
     AND ($2::booking_priority[] IS NULL OR b.priority = ANY($2))
-    AND (NOT $3::boolean OR b.status NOT IN ('completed', 'cancelled'))`;
+    AND (NOT $3::boolean OR b.status NOT IN ('completed', 'cancelled'))
+    AND ($4::text IS NULL
+         OR b.patient_name ILIKE $4
+         OR ($5::text IS NOT NULL AND b.phone LIKE $5))`;
 
 export async function listBookings(
   db: Queryable,
   filter: BookingFilter,
   page: { limit: number; offset: number },
 ): Promise<{ rows: Booking[]; total: number }> {
-  const params = [filter.statuses, filter.priorities, filter.activeOnly];
+  const params = [
+    filter.statuses,
+    filter.priorities,
+    filter.activeOnly,
+    filter.search?.namePattern ?? null,
+    filter.search?.phonePattern ?? null,
+  ];
   const [list, count] = await Promise.all([
     db.query<BookingRow>(
       `${BOOKING_SELECT} ${FILTER_WHERE}
        ORDER BY b.priority, b.created_at, b.id
-       LIMIT $4 OFFSET $5`,
+       LIMIT $6 OFFSET $7`,
       [...params, page.limit, page.offset],
     ),
     db.query<{ total: number }>(

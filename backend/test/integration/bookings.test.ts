@@ -219,6 +219,44 @@ describe('GET /bookings', () => {
     expect(names(await ctx.api.get('/bookings?active=false'))).toEqual(['open', 'done']);
   });
 
+  describe('?q= search', () => {
+    async function seedSearch() {
+      await create({ patientName: 'Ravi Kumar', phone: '+919848022211' });
+      await create({ patientName: 'Sana Begum', phone: '9000011047' });
+      await create({ patientName: 'Kiran Ravindra', phone: '7012345678' });
+    }
+    const search = async (q: string) =>
+      names(await ctx.api.get(`/bookings?q=${encodeURIComponent(q)}`)).sort();
+
+    it('matches part of the name, ignoring case', async () => {
+      await seedSearch();
+      expect(await search('ravi')).toEqual(['Kiran Ravindra', 'Ravi Kumar']);
+      expect(await search('  BEGUM ')).toEqual(['Sana Begum']);
+    });
+
+    it('matches the phone however it is typed', async () => {
+      await seedSearch();
+      for (const q of ['98480', '98480 22211', '+91 98480-22211', '09848022211', '022211']) {
+        expect(await search(q), q).toEqual(['Ravi Kumar']);
+      }
+    });
+
+    it('treats % and _ literally and finds nothing for them', async () => {
+      await seedSearch();
+      expect(await search('%')).toEqual([]);
+      expect(await search('R_vi')).toEqual([]);
+    });
+
+    it('combines with the other filters and counts only matches', async () => {
+      await seedSearch();
+      const ravi = (await ctx.api.get('/bookings?q=ravi')).body.data as Booking[];
+      await ctx.pool.query(`UPDATE bookings SET status = 'cancelled' WHERE id = $1`, [ravi[0]!.id]);
+      const res = await ctx.api.get('/bookings?q=ravi&active=true');
+      expect(res.body.data).toHaveLength(1);
+      expect(res.body.pagination.total).toBe(1);
+    });
+  });
+
   it('returns an empty page with total 0', async () => {
     const res = await ctx.api.get('/bookings');
     expect(res.body).toEqual({
@@ -235,6 +273,8 @@ describe('GET /bookings', () => {
     ['pageSize=101', 'pageSize'],
     ['active=yes', 'active'],
     ['sort=name', 'sort'],
+    ['q=', 'q'],
+    [`q=${'a'.repeat(101)}`, 'q'],
   ])('rejects ?%s with 400 INVALID_QUERY', async (query, field) => {
     const res = await ctx.api.get(`/bookings?${query}`);
     expect(res.status).toBe(400);

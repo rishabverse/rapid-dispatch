@@ -111,8 +111,31 @@ const wholeNumber = (field: string, min: number, max?: number) => {
   return max === undefined ? n : n.max(max, message);
 };
 
+/** Escapes LIKE wildcards so user text is matched literally. */
+const likeLiteral = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/**
+ * Free-text search over patient name and phone. Becomes two LIKE patterns:
+ * the name as typed (case-insensitive), and the digits only, so
+ * "98480 22211", "+91 98480" and "098480" all match +919848022211.
+ * A leading 0 (trunk prefix) is dropped; under 3 digits skips the phone match.
+ */
+const search = z
+  .string()
+  .trim()
+  .min(1, 'q must be 1–100 characters')
+  .max(100, 'q must be 1–100 characters')
+  .transform((q) => {
+    const digits = q.replace(/\D/g, '').replace(/^0/, '');
+    return {
+      namePattern: `%${likeLiteral(q)}%`,
+      phonePattern: digits.length >= 3 ? `%${digits}%` : null,
+    };
+  });
+
 /** GET /bookings query (scoping doc 7.4). */
 export const ListBookingsQuery = z.strictObject({
+  q: search.optional(),
   status: csvOf(BOOKING_STATUSES, 'status').optional(),
   priority: csvOf(BOOKING_PRIORITIES, 'priority').optional(),
   active: z

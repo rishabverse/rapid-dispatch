@@ -198,6 +198,15 @@ export const openApiDocument = {
             schema: { type: 'boolean' },
           },
           {
+            name: 'q',
+            in: 'query',
+            required: false,
+            description:
+              'Search by patient name (contains, case-insensitive) or phone (digits only, so `98480 22211`, `+91 98480` and `9848022211` all match). Combines with the other filters.',
+            schema: { type: 'string', minLength: 1, maxLength: 100 },
+            example: 'ravi',
+          },
+          {
             name: 'page',
             in: 'query',
             required: false,

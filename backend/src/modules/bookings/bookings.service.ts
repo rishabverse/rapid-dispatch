@@ -96,6 +96,7 @@ export async function listBookings(
       statuses: query.status ?? null,
       priorities: query.priority ?? null,
       activeOnly: query.active ?? false,
+      search: query.q ?? null,
     },
     { limit: pageSize, offset: (page - 1) * pageSize },
   );
