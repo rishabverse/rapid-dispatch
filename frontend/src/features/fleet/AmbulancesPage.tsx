@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { PriorityBadge, StatusPill } from '../../components/Badges';
 import { ConnectionBanner } from '../../components/ConnectionBanner';
@@ -10,6 +10,17 @@ import './fleet.css';
 
 type StatusFilter = 'all' | 'available' | 'busy';
 type TypeFilter = 'all' | 'ALS' | 'BLS';
+
+const STATUS_CHIP: Record<StatusFilter, string> = {
+  all: 'All',
+  available: 'Available',
+  busy: 'Busy',
+};
+const TYPE_CHIP: Record<TypeFilter, string> = {
+  all: 'ALS + BLS',
+  ALS: 'ALS only',
+  BLS: 'BLS only',
+};
 
 /**
  * GET /ambulances as a table (F-22). The fleet is small (12), so filtering
@@ -25,10 +36,11 @@ export function AmbulancesPage() {
   const all = fleet.data?.data;
   const bookingsById = new Map<string, Booking>((active.data?.data ?? []).map((b) => [b.id, b]));
   const free = all?.filter((a) => a.status === 'available');
-  const count = (pred: (a: Ambulance) => boolean) => all?.filter(pred).length ?? 0;
-  const rows = all?.filter(
-    (a) => (status === 'all' || a.status === status) && (type === 'all' || a.type === type),
-  );
+  const matches = (a: Ambulance, s: StatusFilter, t: TypeFilter) =>
+    (s === 'all' || a.status === s) && (t === 'all' || a.type === t);
+  /** What a chip would show if clicked, given the other filter (undefined while loading). */
+  const count = (s: StatusFilter, t: TypeFilter) => all?.filter((a) => matches(a, s, t)).length;
+  const rows = all?.filter((a) => matches(a, status, type));
 
   return (
     <main className="page">
@@ -45,27 +57,27 @@ export function AmbulancesPage() {
 
       <div className="filters">
         <div className="chips" role="group" aria-label="Status">
-          <Chip on={status === 'all'} onClick={() => setStatus('all')}>
-            All {all?.length ?? ''}
-          </Chip>
-          <Chip on={status === 'available'} onClick={() => setStatus('available')}>
-            Available {count((a) => a.status === 'available')}
-          </Chip>
-          <Chip on={status === 'busy'} onClick={() => setStatus('busy')}>
-            Busy {count((a) => a.status === 'busy')}
-          </Chip>
+          {(['all', 'available', 'busy'] as const).map((s) => (
+            <Chip
+              key={s}
+              on={status === s}
+              onClick={() => setStatus(s)}
+              count={count(s, type)}
+              label={STATUS_CHIP[s]}
+            />
+          ))}
         </div>
         <span className="filters__divider" aria-hidden="true" />
         <div className="chips" role="group" aria-label="Type">
-          <Chip on={type === 'all'} onClick={() => setType('all')}>
-            ALS + BLS
-          </Chip>
-          <Chip on={type === 'ALS'} onClick={() => setType('ALS')}>
-            ALS only
-          </Chip>
-          <Chip on={type === 'BLS'} onClick={() => setType('BLS')}>
-            BLS only
-          </Chip>
+          {(['all', 'ALS', 'BLS'] as const).map((t) => (
+            <Chip
+              key={t}
+              on={type === t}
+              onClick={() => setType(t)}
+              count={count(status, t)}
+              label={TYPE_CHIP[t]}
+            />
+          ))}
         </div>
       </div>
 
@@ -174,23 +186,28 @@ function BookingCell({ id, booking }: { id: string | null; booking: Map<string, 
   );
 }
 
+/** A filter chip with its count in a small pill; read out as "Available (2)". */
 function Chip({
   on,
   onClick,
-  children,
+  count,
+  label,
 }: {
   on: boolean;
   onClick: () => void;
-  children: ReactNode;
+  count: number | undefined;
+  label: string;
 }) {
   return (
     <button
       type="button"
-      className={`chip${on ? ' chip--on' : ''}`}
+      className={`chip chip--counted${on ? ' chip--on' : ''}`}
       aria-pressed={on}
+      aria-label={count === undefined ? label : `${label} (${count})`}
       onClick={onClick}
     >
-      {children}
+      {label}
+      {count !== undefined && <span className="chip__count">{count}</span>}
     </button>
   );
 }
