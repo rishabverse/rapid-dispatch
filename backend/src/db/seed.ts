@@ -8,7 +8,7 @@ export interface SeedResult {
 
 /**
  * Inserts the fixed fleet and hospitals. Idempotent: rows that already exist
- * (matched on vehicle_number / name) are left untouched, so re-running never
+ * (matched on vehicle_number / hospital id or name) are left untouched, so re-running never
  * resets an ambulance that is busy on a live booking.
  */
 export async function seed(pool: Pool): Promise<SeedResult> {
@@ -31,11 +31,12 @@ export async function seed(pool: Pool): Promise<SeedResult> {
     );
 
     const hospitals = await client.query(
-      `INSERT INTO hospitals (name, area, latitude, longitude)
-       SELECT * FROM unnest($1::text[], $2::text[],
-                            $3::double precision[], $4::double precision[])
-       ON CONFLICT (name) DO NOTHING`,
+      `INSERT INTO hospitals (id, name, area, latitude, longitude)
+       SELECT * FROM unnest($1::uuid[], $2::text[], $3::text[],
+                            $4::double precision[], $5::double precision[])
+       ON CONFLICT DO NOTHING`,
       [
+        SEED_HOSPITALS.map((h) => h.id),
         SEED_HOSPITALS.map((h) => h.name),
         SEED_HOSPITALS.map((h) => h.area),
         SEED_HOSPITALS.map((h) => h.latitude),

@@ -10,6 +10,8 @@ export interface SeedAmbulance {
 }
 
 export interface SeedHospital {
+  /** Fixed, so API examples and docs can refer to a real hospital on any machine. */
+  id: string;
   name: string;
   area: string;
   latitude: number;
@@ -35,10 +37,10 @@ export const SEED_AMBULANCES: readonly SeedAmbulance[] = [
 
 // prettier-ignore
 export const SEED_HOSPITALS: readonly SeedHospital[] = [
-  { name: 'CityCare Hospital', area: 'Gachibowli', latitude: 17.4433, longitude: 78.361 },
-  { name: 'Lakeview Medical Centre', area: 'Banjara Hills', latitude: 17.4156, longitude: 78.4347 },
-  { name: 'Old City General Hospital', area: 'Charminar', latitude: 17.37, longitude: 78.48 },
-  { name: 'Northside Trauma Centre', area: 'Kukatpally', latitude: 17.485, longitude: 78.41 },
-  { name: 'Eastern Multispeciality', area: 'Uppal', latitude: 17.4, longitude: 78.55 },
-  { name: 'Cantonment Hospital', area: 'Secunderabad', latitude: 17.45, longitude: 78.5 },
+  { id: 'a1b2c3d4-0000-4000-8000-000000000001', name: 'CityCare Hospital', area: 'Gachibowli', latitude: 17.4433, longitude: 78.361 },
+  { id: 'a1b2c3d4-0000-4000-8000-000000000002', name: 'Lakeview Medical Centre', area: 'Banjara Hills', latitude: 17.4156, longitude: 78.4347 },
+  { id: 'a1b2c3d4-0000-4000-8000-000000000003', name: 'Old City General Hospital', area: 'Charminar', latitude: 17.37, longitude: 78.48 },
+  { id: 'a1b2c3d4-0000-4000-8000-000000000004', name: 'Northside Trauma Centre', area: 'Kukatpally', latitude: 17.485, longitude: 78.41 },
+  { id: 'a1b2c3d4-0000-4000-8000-000000000005', name: 'Eastern Multispeciality', area: 'Uppal', latitude: 17.4, longitude: 78.55 },
+  { id: 'a1b2c3d4-0000-4000-8000-000000000006', name: 'Cantonment Hospital', area: 'Secunderabad', latitude: 17.45, longitude: 78.5 },
 ];

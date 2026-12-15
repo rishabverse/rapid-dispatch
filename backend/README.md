@@ -12,7 +12,12 @@ npm run infra:up     # Postgres + LocalStack from ../docker-compose.yml
 npm run dev          # migrates + seeds, then serves http://localhost:4000 with hot reload
 ```
 
-Open [`requests.http`](requests.http) in VS Code (REST Client extension) to click through every
+**API docs: http://localhost:4000/docs** (Swagger UI; `/` redirects there). Every endpoint has
+"Try it out" with a working example. The raw OpenAPI 3.1 spec is at `/openapi.json`, written in
+[`src/docs/openapi.ts`](src/docs/openapi.ts); a unit test fails if a route is added without
+being documented.
+
+Or open [`requests.http`](requests.http) in VS Code (REST Client extension) to click through every
 endpoint, including the error cases.
 
 ## Scripts
@@ -31,14 +36,15 @@ endpoint, including the error cases.
 
 ## Endpoints
 
-| Method | Path            | Notes                                                            |
-| ------ | --------------- | ---------------------------------------------------------------- |
-| GET    | `/health`       | DB ping; 503 when the database is down                           |
-| POST   | `/bookings`     | Create (status `requested`); 201 + `Location`                    |
-| GET    | `/bookings`     | `status`, `priority` (comma lists), `active`, `page`, `pageSize` |
-| GET    | `/bookings/:id` | Booking + status history                                         |
-| GET    | `/ambulances`   | `status`, `type` filters; `currentBookingId` when on a trip      |
-| GET    | `/hospitals`    | Options for the create form                                      |
+| Method | Path                     | Notes                                                            |
+| ------ | ------------------------ | ---------------------------------------------------------------- |
+| GET    | `/health`                | DB ping; 503 when the database is down                           |
+| POST   | `/bookings`              | Create (status `requested`); 201 + `Location`                    |
+| GET    | `/bookings`              | `status`, `priority` (comma lists), `active`, `page`, `pageSize` |
+| GET    | `/bookings/:id`          | Booking + status history                                         |
+| GET    | `/ambulances`            | `status`, `type` filters; `currentBookingId` when on a trip      |
+| GET    | `/hospitals`             | Options for the create form                                      |
+| GET    | `/docs`, `/openapi.json` | Swagger UI and the OpenAPI spec                                  |
 
 Assign and status changes arrive in M5. Every error uses one envelope:
 
@@ -73,6 +79,7 @@ src/
   domain/        pure business rules, no I/O: state machine, assignment, geo, ETA
   db/            pool, transaction helper, migration runner, seed, CLI
   middleware/    error handler, require-JSON, request log
+  docs/          OpenAPI spec + Swagger UI routes
   types/         enums + API contract (src/types/api.ts); the frontend mirrors these
   errors.ts      AppError
   validation.ts  zod -> 400 with per-field messages
@@ -89,7 +96,8 @@ SQL and the snake_case -> camelCase mapping; `domain/` never imports Express or 
 - Migrations are plain SQL in `migrations/`, applied in filename order by a small runner
   (`src/db/migrate.ts`): one transaction per file, recorded in `schema_migrations`, with an
   advisory lock so two processes never migrate at once. The API runs them on start.
-- Seed: 12 fictional ambulances around Hyderabad (5 ALS, 7 BLS) and 6 fictional hospitals.
+- Seed: 12 fictional ambulances around Hyderabad (5 ALS, 7 BLS) and 6 fictional hospitals with
+  fixed ids (so the docs example works on any machine).
   Existing rows are left untouched, so re-seeding never resets a busy ambulance.
 - The database itself refuses a double assignment: the partial unique index
   `uq_one_active_booking_per_ambulance` allows only one active booking per ambulance.

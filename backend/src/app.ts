@@ -1,6 +1,7 @@
 import cors from 'cors';
 import express, { type Express } from 'express';
 import type { Pool } from 'pg';
+import { docsRoutes } from './docs/docs.routes.js';
 import { errorHandler, routeNotFound } from './middleware/errorHandler.js';
 import { requestLog } from './middleware/requestLog.js';
 import { requireJson } from './middleware/requireJson.js';
@@ -30,6 +31,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(requireJson);
   app.use(express.json({ limit: '10kb' }));
 
+  app.use(docsRoutes());
   app.use(healthRoutes(deps.pool));
   app.use(bookingRoutes(deps.pool));
   app.use(ambulanceRoutes(deps.pool));

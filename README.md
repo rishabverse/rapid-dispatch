@@ -39,6 +39,8 @@ docker compose up --build        # db + localstack + api; API on http://localhos
 curl localhost:4000/health
 ```
 
+API docs with "Try it out": **http://localhost:4000/docs** (Swagger UI).
+
 The API container applies migrations and the seed on start, so a fresh clone needs nothing else.
 For backend development, start only the infrastructure and run the API on the host:
 
