@@ -6,6 +6,7 @@ import { loadConfig } from './config/index.js';
 import { runMigrations } from './db/migrate.js';
 import { createPool } from './db/pool.js';
 import { seed } from './db/seed.js';
+import { createApiPublisher } from './events/index.js';
 
 const config = loadConfig();
 const pool = createPool(config.databaseUrl);
@@ -17,7 +18,11 @@ console.log(
     `seed: +${seeded.ambulancesInserted} ambulances, +${seeded.hospitalsInserted} hospitals`,
 );
 
-const app = createApp({ pool, webOrigins: config.webOrigins, eta: config.eta });
+const queue = createApiPublisher(config.queue);
+console.log(`[api] patient SMS events: ${queue.description}`);
+const { events } = queue;
+
+const app = createApp({ pool, webOrigins: config.webOrigins, eta: config.eta, events });
 const server = app.listen(config.port, (error) => {
   if (error) {
     console.error('[api] failed to start', error);
@@ -30,7 +35,7 @@ const server = app.listen(config.port, (error) => {
 function shutdown(signal: string): void {
   console.log(`[api] ${signal} received, shutting down`);
   server.close(() => {
-    pool.end().finally(() => process.exit(0));
+    Promise.allSettled([queue.close(), pool.end()]).finally(() => process.exit(0));
   });
   setTimeout(() => process.exit(1), 10_000).unref();
 }

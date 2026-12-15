@@ -3,7 +3,16 @@ name: rapid-dispatch
 # One command: `docker compose up --build`
 #   web  http://localhost:5173  (dispatcher app)
 #   api  http://localhost:4000  (Swagger UI at /docs)
-# The worker (M6) joins later (scoping doc 10.1).
+#   worker                      (patient SMS: `docker compose logs -f worker`)
+
+# Queue settings shared by the API (publishes) and the worker (consumes).
+x-queue-env: &queue-env
+  QUEUE_DRIVER: sqs
+  AWS_REGION: ap-south-1
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
+  SQS_ENDPOINT: http://localstack:4566
+  SQS_QUEUE_URL: http://localstack:4566/000000000000/rapiddispatch-notifications
 
 services:
   db:
@@ -56,10 +65,13 @@ services:
       WEB_ORIGIN: http://localhost:5173
       ETA_AVG_SPEED_KMH: '25'
       ETA_ROAD_FACTOR: '1.4'
+      <<: *queue-env
     ports:
       - '${API_PORT:-4000}:4000'
     depends_on:
       db:
+        condition: service_healthy
+      localstack:
         condition: service_healthy
     healthcheck:
       test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4000/health >/dev/null || exit 1']
@@ -67,6 +79,17 @@ services:
       timeout: 3s
       retries: 20
       start_period: 10s
+    restart: unless-stopped
+
+  worker:
+    # Same image as the API, different entry point; needs only the queue.
+    build: ./backend
+    command: ['node', 'dist/worker.js']
+    environment:
+      <<: *queue-env
+    depends_on:
+      localstack:
+        condition: service_healthy
     restart: unless-stopped
 
   web:

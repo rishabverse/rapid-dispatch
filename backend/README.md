@@ -10,6 +10,7 @@ cp .env.example .env
 npm install
 npm run infra:up     # Postgres + LocalStack from ../docker-compose.yml
 npm run dev          # migrates + seeds, then serves http://localhost:4000 with hot reload
+npm run dev:worker   # only with QUEUE_DRIVER=sqs: consumes the queue, logs patient SMS
 ```
 
 **API docs: http://localhost:4000/docs** (Swagger UI; `/` redirects there). Every endpoint has
@@ -25,6 +26,7 @@ endpoint, including the error cases.
 | Script                                        | What it does                                     |
 | --------------------------------------------- | ------------------------------------------------ |
 | `npm run dev` / `npm start`                   | API with hot reload / compiled API (`dist/`)     |
+| `npm run dev:worker` / `start:worker`         | Notification worker (needs `QUEUE_DRIVER=sqs`)   |
 | `npm test`                                    | All tests (unit + integration; needs `infra:up`) |
 | `npm run test:unit` / `test:integration`      | One project only; unit tests need no Docker      |
 | `npm run test:watch`                          | Re-run tests on change                           |
@@ -43,7 +45,7 @@ endpoint, including the error cases.
 | GET    | `/bookings`              | `status`, `priority` (comma lists), `active`, `q` (name or phone), `page`, `pageSize` |
 | POST   | `/bookings/:id/assign`   | Nearest suitable ambulance, race-safe; no body                                        |
 | PATCH  | `/bookings/:id/status`   | `{ status, reason? }`: next status or cancel                                          |
-| GET    | `/bookings/:id`          | Booking + status history                                                              |
+| GET    | `/bookings/:id`          | Booking + status history + patient SMS (rebuilt from history, not stored)             |
 | GET    | `/ambulances`            | `status`, `type` filters; `currentBookingId` when on a trip                           |
 | GET    | `/hospitals`             | Options for the create form                                                           |
 | GET    | `/reports/daily-summary` | `date` (IST day, default today): counts per status and priority, avg time to pickup   |
@@ -107,16 +109,45 @@ to_hospital -> completed`; cancel before `to_hospital`. The body names the targe
 The fleet is small, so locking every available unit is cheap. At thousands of units, the next
 step is ranking candidates in SQL and locking only the top few.
 
+## Patient SMS (events)
+
+An assignment and a completed trip each text the patient; a cancellation does not. "Sending" is
+a log line in the worker, with the phone masked:
+
+```
+[SMS] to=+91 98XXXXX210 event=booking.assigned booking=… text="RapidDispatch: Hi Ravi, ambulance TS09EA1001 (ALS) is on its way to you. ETA ~7 min. You will be taken to CityCare Hospital."
+```
+
+- **After commit.** The service publishes `booking.assigned` / `booking.completed` once the
+  transaction has committed, so a rolled-back assignment never texts anyone. If the publish
+  fails, the error is logged and the dispatcher still gets 200: the booking is right and only
+  the SMS is lost. A transactional outbox would close that gap.
+- **Queue.** `EventPublisher` / `EventConsumer` interfaces, picked by `QUEUE_DRIVER`:
+  `memory` (default; tests and a single-process dev run, where the API logs the SMS itself) or
+  `sqs` (Docker Compose: the API publishes to LocalStack, the `worker` service long-polls).
+- **Retries.** The worker deletes a message only after handling it. A failure leaves it to
+  reappear after the 30 s visibility timeout; after 3 receives SQS moves it to
+  `rapiddispatch-notifications-dlq`. Malformed messages take the same path.
+- **At least once.** The event id is `<type>:<bookingId>` (each happens once per booking), and
+  the worker skips ids it has already handled. Kept in memory for the prototype; a
+  `processed_events` table is the production version.
+- **One template, nothing stored.** `src/domain/notifications.ts` builds the event, the SMS text
+  and the log line. `GET /bookings/:id` rebuilds the same events from the status history and
+  returns their texts as `notifications`, word for word what the worker logged. The trade-off:
+  the list shows what was triggered, so an SMS lost to a queue outage still appears there. Watch it live with `docker compose logs -f worker`.
+
 ## Layout
 
 ```
 src/
   server.ts      entry: config -> migrate + seed -> listen, graceful shutdown
+  worker.ts      entry: notification worker (SQS long-poll -> SMS log line)
   app.ts         builds the Express app without listening (tests use it in-process)
   config/        env parsing and validation (zod)
   modules/       one folder per feature: *.routes.ts -> *.service.ts -> *.repository.ts,
                  plus *.schemas.ts (zod request schemas)
-  domain/        pure business rules, no I/O: state machine, assignment, geo, ETA
+  domain/        pure business rules, no I/O: state machine, assignment, geo, ETA, SMS template
+  events/        queue interfaces, in-memory and SQS implementations, notification handler
   db/            pool, transaction helper, migration runner, seed, CLI
   middleware/    error handler, require-JSON, request log
   docs/          OpenAPI spec + Swagger UI routes
@@ -151,6 +182,9 @@ SQL and the snake_case -> camelCase mapping; `domain/` never imports Express or 
 - **Assignment**: ALS for critical, BLS kept for non-critical, fallbacks, no candidates,
   deterministic tie-break.
 - **Geo / ETA**: Haversine against a known distance, ETA rounding and minimum.
+- **Notifications**: event contract, SMS texts, phone masking, an event delivered twice is
+  logged once (T-50, T-51), in-memory retries and dead letters; the SQS consumer against a fake
+  client (deletes only handled messages, survives an unreachable queue, stops mid-poll).
 
 **Integration** (`test/integration`, needs `npm run infra:up`): the real app against the
 `rapiddispatch_test` database, emptied and reseeded before every test, files run one at a time.
@@ -171,3 +205,7 @@ The setup refuses any database whose name does not end in `_test`.
   requests -> exactly one created (the test forces the race and fails without the lock).
 - **Catalog and HTTP**: ambulance and hospital lists and filters, health, 404 route, 413, 415,
   CORS, and a generic 500 that leaks nothing.
+- **Events**: assign and complete publish exactly one event each, with the right payload and
+  time; cancel and refused actions publish nothing; a queue outage still answers 200.
+- **SQS** (LocalStack, skipped if it is down): on a throwaway queue, publish -> consume -> SMS
+  logged once -> message deleted; a poison message reaches the dead-letter queue.

@@ -9,7 +9,7 @@ import { AmbulanceIcon, PriorityBadge, StatusPill } from '../../components/Badge
 import { NoticeBar, type Notice } from '../../components/Notice';
 import { formatCoords, formatDateTime, formatPhone, formatTime, shortId } from '../../lib/format';
 import { PRIORITY_LABEL, STATUS_LABEL } from '../../lib/status';
-import type { BookingDetail, StatusHistoryEntry } from '../../types/api';
+import type { BookingDetail, PatientNotification, StatusHistoryEntry } from '../../types/api';
 import type { BookingStatus } from '../../types/enums';
 import { BookingActions } from './BookingActions';
 import { CancelDialog } from './CancelDialog';
@@ -131,6 +131,7 @@ export function BookingDetailPage() {
                   )}
                 </dl>
               </section>
+              <SmsPanel booking={b} />
             </aside>
           </div>
 
@@ -178,6 +179,51 @@ function AmbulancePanel({ booking: b }: { booking: BookingDetail }) {
       ) : (
         <p className="panel__empty">
           {b.status === 'cancelled' ? 'None: cancelled before assignment.' : 'Not assigned yet.'}
+        </p>
+      )}
+    </section>
+  );
+}
+
+const SMS_LABEL: Record<PatientNotification['event'], string> = {
+  'booking.assigned': 'Ambulance assigned',
+  'booking.completed': 'Trip completed',
+};
+
+/**
+ * The SMS the patient got (F-20). The API rebuilds them from the status
+ * history with the worker's own template, so this is the text that was sent.
+ */
+function SmsPanel({ booking: b }: { booking: BookingDetail }) {
+  const items = b.notifications;
+  return (
+    <section className="panel" aria-labelledby="sms-title">
+      <h2 id="sms-title" className="panel__title">
+        Patient SMS
+      </h2>
+      {items.length === 0 ? (
+        <p className="panel__empty">
+          {b.status === 'cancelled'
+            ? 'None: cancelled before an ambulance was assigned.'
+            : 'None yet. The patient is texted when an ambulance is assigned and when the trip completes.'}
+        </p>
+      ) : (
+        <ol className="sms">
+          {items.map((n) => (
+            <li key={n.event} className="sms__item">
+              <div className="sms__meta">
+                <span className="sms__event">{SMS_LABEL[n.event]}</span>
+                <time dateTime={n.at}>{formatTime(n.at)}</time>
+              </div>
+              <p className="sms__text">{n.text}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+      {items.length > 0 && (
+        <p className="sms__foot">
+          To <span className="mono">{formatPhone(b.phone)}</span>
+          {b.status === 'cancelled' && ' · no SMS is sent for a cancellation'}
         </p>
       )}
     </section>

@@ -52,7 +52,8 @@ docker compose up -d --wait db localstack     # or: cd backend && npm run infra:
 | ---------- | ---- | ------------------------------------------------------------------------------------------ |
 | db         | 5432 | Postgres 16. Databases `rapiddispatch` (dev) and `rapiddispatch_test` (integration tests). |
 | localstack | 4566 | SQS only. Queue `rapiddispatch-notifications` with DLQ `-dlq` after 3 failed receives.     |
-| api        | 4000 | REST API (`backend/Dockerfile`). Healthcheck on `/health`.                                 |
+| api        | 4000 | REST API (`backend/Dockerfile`). Healthcheck on `/health`. Publishes SMS events to SQS.    |
+| worker     | -    | Same image, `node dist/worker.js`: consumes SQS, logs each patient SMS (masked phone).     |
 | web        | 5173 | Dispatcher app: static build served by nginx (`frontend/Dockerfile`), API URL baked in.    |
 
 All services have healthchecks. LocalStack only reports healthy once the queue exists. Host
