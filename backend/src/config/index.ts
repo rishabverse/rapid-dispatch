@@ -1,18 +1,41 @@
-import { fileURLToPath } from 'node:url';
-import dotenv from 'dotenv';
+import './envFile.js';
+import { z } from 'zod';
 
-// Load backend/.env for host runs. Same relative depth from src/ and dist/.
-// Real environment variables (e.g. from Docker Compose) always win over the file.
-dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)) });
+const EnvSchema = z.object({
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: 'must be a postgres:// URL' }),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  WEB_ORIGIN: z.string().min(1).default('http://localhost:5173'),
+  ETA_AVG_SPEED_KMH: z.coerce.number().positive().default(25),
+  ETA_ROAD_FACTOR: z.coerce.number().positive().default(1.4),
+});
 
-function required(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`Missing env var ${name}. Copy .env.example to .env or set it explicitly.`);
-  }
-  return value;
+export interface Config {
+  databaseUrl: string;
+  port: number;
+  /** Allowed CORS origin(s); comma-separated in WEB_ORIGIN. */
+  webOrigins: string[];
+  eta: { avgSpeedKmh: number; roadFactor: number };
 }
 
-export const config = {
-  databaseUrl: required('DATABASE_URL'),
-} as const;
+/**
+ * Parses and validates the environment once at startup. A bad or missing
+ * value stops the process with a message naming the variable.
+ */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const parsed = EnvSchema.safeParse(env);
+  if (!parsed.success) {
+    const problems = parsed.error.issues
+      .map((i) => `  ${i.path.join('.')}: ${i.message}`)
+      .join('\n');
+    throw new Error(
+      `Invalid environment configuration:\n${problems}\n(Copy .env.example to .env for local runs.)`,
+    );
+  }
+  const e = parsed.data;
+  return {
+    databaseUrl: e.DATABASE_URL,
+    port: e.PORT,
+    webOrigins: e.WEB_ORIGIN.split(',').map((o) => o.trim()),
+    eta: { avgSpeedKmh: e.ETA_AVG_SPEED_KMH, roadFactor: e.ETA_ROAD_FACTOR },
+  };
+}

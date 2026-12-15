@@ -1,0 +1,35 @@
+import cors from 'cors';
+import express, { type Express } from 'express';
+import type { Pool } from 'pg';
+import { errorHandler, routeNotFound } from './middleware/errorHandler.js';
+import { requestLog } from './middleware/requestLog.js';
+import { requireJson } from './middleware/requireJson.js';
+import { healthRoutes } from './modules/health/health.routes.js';
+
+export interface AppDeps {
+  pool: Pool;
+  /** Allowed CORS origins (the dispatcher UI). */
+  webOrigins: string[];
+  /** One log line per request; off in tests to keep output readable. */
+  logRequests?: boolean;
+}
+
+/**
+ * Builds the Express app without starting a server, so tests can drive it
+ * in-process with Supertest against the test database.
+ */
+export function createApp(deps: AppDeps): Express {
+  const app = express();
+  app.disable('x-powered-by');
+
+  if (deps.logRequests ?? true) app.use(requestLog);
+  app.use(cors({ origin: deps.webOrigins }));
+  app.use(requireJson);
+  app.use(express.json({ limit: '10kb' }));
+
+  app.use(healthRoutes(deps.pool));
+
+  app.use(routeNotFound);
+  app.use(errorHandler);
+  return app;
+}
