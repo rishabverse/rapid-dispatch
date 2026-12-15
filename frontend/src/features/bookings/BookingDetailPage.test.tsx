@@ -18,6 +18,9 @@ function renderAt(id: string) {
 
 describe('BookingDetailPage', () => {
   it('shows the trip so far, what is left, and the next action', async () => {
+    const assignedSms =
+      'RapidDispatch: Hi Meera, ambulance TS09EA1001 (ALS) is on its way to you. ETA ~6 min. ' +
+      'You will be taken to CityCare Hospital.';
     const booking = detailOf(
       makeBooking({
         patientName: 'Meera Iyer',
@@ -44,11 +47,21 @@ describe('BookingDetailPage', () => {
         },
       ],
     );
+    booking.notifications = [
+      {
+        event: 'booking.assigned',
+        at: '2026-12-15T04:33:01.000Z',
+        to: booking.phone,
+        text: assignedSms,
+      },
+    ];
     mockApi(on('GET', `/bookings/${booking.id}`, () => ({ body: booking })));
     renderAt(booking.id);
 
     expect(await screen.findByRole('heading', { name: 'Meera Iyer' })).toBeInTheDocument();
-    const steps = within(screen.getByRole('list')).getAllByRole('listitem');
+    const steps = within(screen.getByRole('region', { name: 'Status history' })).getAllByRole(
+      'listitem',
+    );
     expect(steps.map((s) => s.className.split(' ')[1])).toEqual([
       'step--done',
       'step--current',
@@ -66,6 +79,11 @@ describe('BookingDetailPage', () => {
     expect(screen.getByText('ALS · advanced life support')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mark en route →' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Cancel booking' })).toBeEnabled();
+
+    const sms = screen.getByRole('region', { name: 'Patient SMS' });
+    const [message] = within(sms).getAllByRole('listitem');
+    expect(message).toHaveTextContent(`Ambulance assigned10:03:01${assignedSms}`);
+    expect(within(sms).getByText(/^To/)).toHaveTextContent('To +91 98480 22211');
   });
 
   it('ends a cancelled trip at Cancelled, with the reason', async () => {
@@ -89,11 +107,18 @@ describe('BookingDetailPage', () => {
     renderAt(booking.id);
 
     await screen.findByRole('heading', { name: 'Sana Begum' });
-    const steps = within(screen.getByRole('list')).getAllByRole('listitem');
+    const steps = within(screen.getByRole('region', { name: 'Status history' })).getAllByRole(
+      'listitem',
+    );
     expect(steps).toHaveLength(2);
     expect(steps[1]).toHaveTextContent('Cancelled');
     expect(steps[1]).toHaveTextContent('reason: Caller unreachable');
     expect(screen.getByText('None: cancelled before assignment.')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Patient SMS' })).getByText(
+        'None: cancelled before an ambulance was assigned.',
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /cancel/i })).not.toBeInTheDocument();
   });
 
