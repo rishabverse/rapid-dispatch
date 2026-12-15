@@ -2,10 +2,11 @@
 ### (VS Code extension "REST Client" by Huachao Mao, or JetBrains HTTP Client).
 ### Start the API first: `docker compose up --build` or `npm run dev`.
 
-@base = http://localhost:4000
+@host = http://localhost:4000
+@base = {{host}}/api/v1
 
 ### Health: 200 {status:"ok", db:"up"}
-GET {{base}}/health
+GET {{host}}/health
 
 ### Hospitals (run this first: later requests use its first id)
 # @name hospitals
