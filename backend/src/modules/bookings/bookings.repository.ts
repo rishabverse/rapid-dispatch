@@ -1,4 +1,5 @@
 import type { Queryable } from '../../db/transaction.js';
+import { nearestArea } from '../../domain/areas.js';
 import type { CallerActiveBooking } from '../../domain/duplicates.js';
 import type { Booking, StatusHistoryEntry } from '../../types/api.js';
 import type { AmbulanceType, BookingPriority, BookingStatus } from '../../types/enums.js';
@@ -10,6 +11,7 @@ interface BookingRow {
   phone: string;
   pickup_latitude: number;
   pickup_longitude: number;
+  pickup_address: string | null;
   priority: BookingPriority;
   status: BookingStatus;
   distance_km: string | null; // numeric comes back from pg as a string
@@ -26,7 +28,7 @@ interface BookingRow {
 }
 
 const BOOKING_SELECT = `
-  SELECT b.id, b.patient_name, b.phone, b.pickup_latitude, b.pickup_longitude,
+  SELECT b.id, b.patient_name, b.phone, b.pickup_latitude, b.pickup_longitude, b.pickup_address,
          b.priority, b.status, b.distance_km, b.eta_minutes, b.notes,
          b.no_ambulance_since, b.created_at, b.updated_at,
          h.id AS hospital_id, h.name AS hospital_name,
@@ -43,6 +45,8 @@ function toBooking(r: BookingRow): Booking {
     patientName: r.patient_name,
     phone: r.phone,
     pickup: { latitude: r.pickup_latitude, longitude: r.pickup_longitude },
+    pickupAddress: r.pickup_address,
+    pickupArea: nearestArea({ latitude: r.pickup_latitude, longitude: r.pickup_longitude }),
     priority: r.priority,
     status: r.status,
     hospital: { id: r.hospital_id, name: r.hospital_name },
@@ -98,14 +102,16 @@ export async function findWaitingBookingIds(
 export async function insertBooking(db: Queryable, input: CreateBookingInput): Promise<string> {
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO bookings
-       (patient_name, phone, pickup_latitude, pickup_longitude, hospital_id, priority, notes)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+       (patient_name, phone, pickup_latitude, pickup_longitude, pickup_address,
+        hospital_id, priority, notes)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      RETURNING id`,
     [
       input.patientName,
       input.phone,
       input.pickup.latitude,
       input.pickup.longitude,
+      input.pickupAddress,
       input.hospitalId,
       input.priority,
       input.notes,

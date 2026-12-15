@@ -32,6 +32,8 @@ export interface AmbulanceRef {
 export interface Ambulance extends AmbulanceRef {
   status: AmbulanceStatus;
   location: LatLng;
+  /** The named area nearest to `location`, e.g. "Gachibowli". */
+  locationArea: string;
   baseArea: string | null;
   /** The active booking this ambulance is serving, if busy. */
   currentBookingId: string | null;
@@ -44,6 +46,10 @@ export interface Booking {
   /** E.164, e.g. +919876543210 */
   phone: string;
   pickup: LatLng;
+  /** Free-text address or landmark typed by the dispatcher, if any. */
+  pickupAddress: string | null;
+  /** The named area nearest to `pickup`, e.g. "Kukatpally". */
+  pickupArea: string;
   priority: BookingPriority;
   status: BookingStatus;
   hospital: HospitalRef;
@@ -126,6 +132,8 @@ export interface CreateBookingRequest {
   patientName: string;
   phone: string;
   pickup: LatLng;
+  /** Address or landmark, at most 200 characters. */
+  pickupAddress?: string;
   hospitalId: string;
   priority: BookingPriority;
   notes?: string;

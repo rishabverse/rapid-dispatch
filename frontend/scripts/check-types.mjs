@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const source = join(root, '..', 'backend', 'src', 'types');
 const target = join(root, 'src', 'types');
-const FILES = ['enums.ts', 'api.ts'];
+const FILES = ['enums.ts', 'api.ts', 'areas.ts'];
 const HEADER =
   '// Copied from backend/src/types by `npm run types:sync`. Do not edit here:\n' +
   '// change the backend file, then sync. `npm run types:check` guards drift.\n\n';

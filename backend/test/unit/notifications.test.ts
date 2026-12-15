@@ -16,6 +16,8 @@ const booking: Booking = {
   patientName: 'Ravi Kumar',
   phone: '+919876543210',
   pickup: { latitude: 17.4401, longitude: 78.3489 },
+  pickupAddress: null,
+  pickupArea: 'Gachibowli',
   priority: 'critical',
   status: 'assigned',
   hospital: { id: 'h1', name: 'CityCare Hospital' },

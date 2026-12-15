@@ -1,4 +1,5 @@
 import type { Queryable } from '../../db/transaction.js';
+import { nearestArea } from '../../domain/areas.js';
 import type { AmbulanceCandidate } from '../../domain/assignment.js';
 import type { Ambulance } from '../../types/api.js';
 import { ON_TRIP_STATUSES, type AmbulanceStatus, type AmbulanceType } from '../../types/enums.js';
@@ -21,6 +22,7 @@ const toAmbulance = (r: AmbulanceRow): Ambulance => ({
   type: r.type,
   status: r.status,
   location: { latitude: r.latitude, longitude: r.longitude },
+  locationArea: nearestArea({ latitude: r.latitude, longitude: r.longitude }),
   baseArea: r.base_area,
   currentBookingId: r.current_booking_id,
   updatedAt: r.updated_at.toISOString(),
