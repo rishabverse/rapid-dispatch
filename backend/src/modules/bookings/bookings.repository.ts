@@ -74,14 +74,23 @@ export async function markNoAmbulance(db: Queryable, id: string): Promise<boolea
   return rowCount === 1;
 }
 
-/** Waiting bookings in dispatch order: critical first, then oldest. */
-export async function findWaitingBookingIds(db: Queryable, limit: number): Promise<string[]> {
+/**
+ * Waiting bookings in dispatch order: critical first, then oldest. A booking
+ * younger than `graceSeconds` is left to whoever created it (the form assigns
+ * right away) unless an assign has already found no ambulance for it.
+ */
+export async function findWaitingBookingIds(
+  db: Queryable,
+  { limit, graceSeconds }: { limit: number; graceSeconds: number },
+): Promise<string[]> {
   const { rows } = await db.query<{ id: string }>(
     `SELECT id FROM bookings
       WHERE status = 'requested'
+        AND (no_ambulance_since IS NOT NULL
+             OR created_at < now() - make_interval(secs => $2))
       ORDER BY priority, created_at, id
       LIMIT $1`,
-    [limit],
+    [limit, graceSeconds],
   );
   return rows.map((r) => r.id);
 }

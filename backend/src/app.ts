@@ -21,6 +21,8 @@ export interface AppDeps {
   eta?: EtaOptions;
   /** Where patient-SMS events go after a commit (default: nowhere). */
   events?: EventPublisher;
+  /** Auto-dispatch, kicked when a trip frees an ambulance (default: off). */
+  dispatch?: { kick: () => void };
   /** One log line per request; off in tests to keep output readable. */
   logRequests?: boolean;
 }
@@ -44,6 +46,7 @@ export function createApp(deps: AppDeps): Express {
     bookingRoutes(deps.pool, {
       eta: deps.eta ?? DEFAULT_ETA_OPTIONS,
       events: deps.events ?? noopPublisher,
+      dispatch: deps.dispatch ?? { kick: () => {} },
     }),
   );
   app.use(ambulanceRoutes(deps.pool));

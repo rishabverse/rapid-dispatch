@@ -65,6 +65,7 @@ services:
       WEB_ORIGIN: http://localhost:5173
       ETA_AVG_SPEED_KMH: '25'
       ETA_ROAD_FACTOR: '1.4'
+      AUTO_DISPATCH_INTERVAL_MS: '15000'
       <<: *queue-env
     ports:
       - '${API_PORT:-4000}:4000'
