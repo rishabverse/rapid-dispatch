@@ -45,11 +45,21 @@ function fieldOf(apiKey: string): FieldKey | null {
   return (known as string[]).includes(apiKey) ? (apiKey as FieldKey) : null;
 }
 
+/**
+ * Same rule as the API (backend bookings.schemas.ts): an Indian mobile, 10
+ * digits starting 6-9, optional +91 or 0 prefix; spaces and hyphens ignored.
+ */
+const INDIAN_MOBILE = /^(?:\+91|0)?[6-9]\d{9}$/;
+const NOTES_MAX = 500;
+
 /** Quick checks before sending; the API stays the judge of everything else. */
 function checkLocally(form: Form): Partial<Record<FieldKey, string>> {
   const errors: Partial<Record<FieldKey, string>> = {};
   if (!form.patientName.trim()) errors.patientName = 'patientName is required';
   if (!form.phone.trim()) errors.phone = 'phone is required';
+  else if (!INDIAN_MOBILE.test(form.phone.replace(/[\s-]/g, ''))) {
+    errors.phone = 'phone must be a valid 10-digit Indian mobile number';
+  }
   const lat = Number(form.latitude);
   const lng = Number(form.longitude);
   if (form.latitude.trim() === '' || form.longitude.trim() === '') {
@@ -220,7 +230,11 @@ export function NewBookingDialog({
               />
             )}
           </Field>
-          <Field label="Phone" error={errors.phone}>
+          <Field
+            label="Phone"
+            error={errors.phone}
+            help="10-digit mobile starting with 6, 7, 8 or 9. +91 or 0 in front, spaces and hyphens are fine."
+          >
             {(a11y) => (
               <input
                 {...a11y}
@@ -355,13 +369,18 @@ export function NewBookingDialog({
           )}
         </fieldset>
 
-        <Field label="Notes" hint="optional" error={errors.notes}>
+        <Field
+          label="Notes"
+          hint="optional"
+          error={errors.notes}
+          help={`Up to ${NOTES_MAX} characters · ${form.notes.length} / ${NOTES_MAX}`}
+        >
           {(a11y) => (
             <textarea
               {...a11y}
               rows={2}
               value={form.notes}
-              maxLength={500}
+              maxLength={NOTES_MAX}
               onChange={(e) => set('notes', e.target.value, 'notes')}
               placeholder="Condition, landmark, gate number…"
             />
@@ -388,22 +407,28 @@ interface FieldA11y {
 }
 
 /**
- * Label + control + error. The error sits outside the label and is linked
+ * Label + control + help or error. Both sit outside the label and are linked
  * with aria-describedby, so the control's accessible name stays the label.
+ * An error replaces the help line (the error message states the rule too).
  */
 function Field({
   label,
   hint,
+  help,
   error,
   children,
 }: {
   label: string;
   hint?: string;
+  /** The field's constraints, shown under it while there is no error. */
+  help?: string;
   error?: string;
   children: (a11y: FieldA11y) => ReactNode;
 }) {
   const id = useId();
   const errorId = `${id}-error`;
+  const helpId = `${id}-help`;
+  const describedBy = error ? errorId : help ? helpId : undefined;
   return (
     <div className={`field${error ? ' field--error' : ''}`}>
       <label htmlFor={id} className="field__label">
@@ -412,12 +437,18 @@ function Field({
       {children({
         id,
         'aria-invalid': Boolean(error),
-        'aria-describedby': error ? errorId : undefined,
+        'aria-describedby': describedBy,
       })}
-      {error && (
+      {error ? (
         <span id={errorId} className="field__error">
           {error}
         </span>
+      ) : (
+        help && (
+          <p id={helpId} className="field__help">
+            {help}
+          </p>
+        )
       )}
     </div>
   );

@@ -249,6 +249,45 @@ describe('new booking form', () => {
     expect(within(dialog).getByText(/within Hyderabad service area/)).toBeInTheDocument();
   });
 
+  it('states the phone and notes rules under the fields, and checks the phone before sending', async () => {
+    const calls = handlers([{ status: 201, body: {} }]);
+    const { router } = renderWithProviders(<BoardPage />);
+    await router.navigate('/?new=1');
+    const user = userEvent.setup();
+    const dialog = await screen.findByRole('dialog', { name: 'New booking' });
+    await screen.findByRole('option', { name: /CityCare/ });
+
+    const phone = within(dialog).getByLabelText('Phone');
+    expect(phone).toHaveAccessibleDescription(
+      '10-digit mobile starting with 6, 7, 8 or 9. +91 or 0 in front, spaces and hyphens are fine.',
+    );
+    const notes = within(dialog).getByLabelText(/Notes/);
+    expect(notes).toHaveAccessibleDescription('Up to 500 characters · 0 / 500');
+    expect(notes).toHaveAttribute('maxLength', '500');
+    await user.type(notes, 'Gate 2');
+    expect(notes).toHaveAccessibleDescription('Up to 500 characters · 6 / 500');
+
+    await fillValid(user, dialog);
+    await user.clear(phone);
+    await user.type(phone, '58480 22211'); // starts with 5: not a mobile number
+    await user.click(within(dialog).getByRole('button', { name: 'Create booking' }));
+    expect(phone).toHaveAccessibleDescription(
+      'phone must be a valid 10-digit Indian mobile number',
+    );
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+
+    // A prefix, spaces and hyphens all pass; the number goes to the API as typed.
+    await user.clear(phone);
+    await user.type(phone, '+91 98480-22211');
+    await user.click(within(dialog).getByRole('button', { name: 'Create booking' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
+        phone: '+91 98480-22211',
+        notes: 'Gate 2',
+      }),
+    );
+  });
+
   it('checks required fields before sending anything', async () => {
     const calls = handlers([{ status: 201, body: {} }]);
     const { router } = renderWithProviders(<BoardPage />);
