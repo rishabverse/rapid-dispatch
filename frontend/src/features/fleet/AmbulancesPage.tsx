@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { PriorityBadge, StatusPill } from '../../components/Badges';
 import { ConnectionBanner } from '../../components/ConnectionBanner';
 import { formatCoords, shortId } from '../../lib/format';
-import { PRIORITY_LABEL, STATUS_LABEL } from '../../lib/status';
 import type { Ambulance, Booking } from '../../types/api';
 import { useActiveBookings, useAmbulances } from '../board/queries';
 import '../board/board.css';
@@ -144,20 +144,32 @@ export function AmbulancesPage() {
   );
 }
 
+/**
+ * The trip a busy unit is on: who, how urgent, where it stands, and a
+ * Details link to the booking page (like the board's cards).
+ */
 function BookingCell({ id, booking }: { id: string | null; booking: Map<string, Booking> }) {
   if (!id) return <span className="t__muted">—</span>;
   const b = booking.get(id);
   return (
     <span className="t__booking">
-      <Link to={`/bookings/${id}`} className="mono">
-        {shortId(id)}
-      </Link>
-      {b && (
-        <span>
-          {b.patientName} · {PRIORITY_LABEL[b.priority].toLowerCase()} ·{' '}
-          {STATUS_LABEL[b.status].toLowerCase()}
-        </span>
+      {b ? (
+        <>
+          <span className="t__patient">{b.patientName}</span>
+          <PriorityBadge priority={b.priority} />
+          <StatusPill status={b.status} />
+        </>
+      ) : (
+        <span className="t__muted">Booking {shortId(id)}</span>
       )}
+      <Link
+        to={`/bookings/${id}`}
+        className="card__details"
+        aria-label={`Details for ${b ? b.patientName : `booking ${shortId(id)}`}`}
+        title={`Booking ${shortId(id)}`}
+      >
+        Details →
+      </Link>
     </span>
   );
 }

@@ -60,8 +60,16 @@
 .t__booking {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
-  align-items: baseline;
+  gap: 6px 8px;
+  align-items: center;
+}
+
+.t__patient {
+  font-weight: 600;
+}
+
+.t__booking .card__details {
+  margin-left: auto;
 }
 
 .state {
