@@ -22,5 +22,5 @@ COPY migrations ./migrations
 USER node
 EXPOSE 4000
 # The API applies migrations and the seed on start, then serves HTTP.
-# The worker (M6) reuses this image with a different command.
+# The worker reuses this image: command node dist/worker.js.
 CMD ["node", "dist/server.js"]
