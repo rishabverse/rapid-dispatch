@@ -39,6 +39,22 @@ Both services have healthchecks. LocalStack only reports healthy once the queue 
 Host ports can be changed with `DB_PORT` / `LOCALSTACK_PORT`. Reset all data with
 `docker compose down -v`. The test database is created only when the data volume is first created.
 
+## Database
+
+```bash
+npm run db:setup     # apply pending migrations, then seed (both idempotent)
+npm run db:migrate   # migrations only
+npm run db:seed      # seed only
+```
+
+- Migrations are plain SQL in `apps/api/migrations/`, applied in filename order by a small
+  runner (`apps/api/src/db/migrate.ts`): one transaction per file, recorded in
+  `schema_migrations`, with an advisory lock so two processes never migrate at once.
+- Seed: 12 fictional ambulances around Hyderabad (5 ALS, 7 BLS) and 6 fictional hospitals.
+  Existing rows are left untouched, so re-seeding never resets a busy ambulance.
+- The database itself refuses a double assignment: the partial unique index
+  `uq_one_active_booking_per_ambulance` allows only one active booking per ambulance.
+
 ## Development
 
 ```bash

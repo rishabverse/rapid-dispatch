@@ -4,6 +4,7 @@
 import { config } from '../config/index.js';
 import { runMigrations } from './migrate.js';
 import { createPool } from './pool.js';
+import { seed } from './seed.js';
 
 const command = process.argv[2];
 const pool = createPool(config.databaseUrl);
@@ -15,14 +16,25 @@ async function migrate(): Promise<void> {
   );
 }
 
+async function runSeed(): Promise<void> {
+  const r = await seed(pool);
+  console.log(`[db] seed: +${r.ambulancesInserted} ambulances, +${r.hospitalsInserted} hospitals`);
+}
+
 try {
   switch (command) {
     case 'migrate':
-    case 'setup':
       await migrate();
       break;
+    case 'seed':
+      await runSeed();
+      break;
+    case 'setup':
+      await migrate();
+      await runSeed();
+      break;
     default:
-      console.error('Usage: cli.ts <migrate|setup>');
+      console.error('Usage: cli.ts <migrate|seed|setup>');
       process.exitCode = 1;
   }
 } catch (err) {
