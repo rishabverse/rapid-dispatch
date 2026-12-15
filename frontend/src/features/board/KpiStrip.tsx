@@ -14,8 +14,38 @@ function Kpi({ label, children, tone }: { label: string; children: ReactNode; to
 }
 
 /**
- * The four numbers above the board: three from the unfiltered board data and
- * the fleet, the fourth from today's daily summary.
+ * Free ambulances out of the fleet, split by type: "2 of 12 free" over
+ * "ALS 1 free · BLS 1 free". With none free it turns red and says what
+ * happens to waiting bookings.
+ */
+function FleetKpi({ ambulances }: { ambulances: Ambulance[] | undefined }) {
+  if (!ambulances) return <Kpi label="Ambulances free">—</Kpi>;
+  const free = ambulances.filter((a) => a.status === 'available');
+  const freeOf = (type: Ambulance['type']) => free.filter((a) => a.type === type).length;
+  return (
+    <div className="kpi">
+      <div className="kpi__label">Ambulances free</div>
+      <div className={`kpi__value${free.length === 0 ? ' kpi__value--alert' : ''}`}>
+        {free.length}
+        <span className="kpi__sub"> of {ambulances.length} free</span>
+      </div>
+      <div className="kpi__note">
+        {free.length === 0 ? (
+          `All ${ambulances.length} on trips · waiting bookings auto-assign when one frees up`
+        ) : (
+          <>
+            ALS {freeOf('ALS')} free · BLS {freeOf('BLS')} free ·{' '}
+            <Link to="/ambulances">Fleet</Link>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The numbers above the board: from the unfiltered board data, the fleet,
+ * and today's daily summary.
  */
 export function KpiStrip({
   bookings,
@@ -34,7 +64,6 @@ export function KpiStrip({
     (b) => b.priority === 'critical' && b.status === 'requested',
   ).length;
   const overdue = bookings?.filter((b) => waitState(b, now)?.overdue).length;
-  const free = ambulances?.filter((a) => a.status === 'available');
   const dash = '—';
 
   return (
@@ -46,15 +75,7 @@ export function KpiStrip({
       <Kpi label="Over target wait" tone={overdue ? 'alert' : undefined}>
         {overdue ?? dash}
       </Kpi>
-      <Kpi label="Ambulances available">
-        {free ? free.length : dash}
-        {ambulances && (
-          <span className="kpi__sub">
-            {' '}
-            / {ambulances.length} · {free?.filter((a) => a.type === 'ALS').length} ALS
-          </span>
-        )}
-      </Kpi>
+      <FleetKpi ambulances={ambulances} />
       <div className="kpi">
         <div className="kpi__label">Avg requested → at pickup, today</div>
         <div className="kpi__value">{today ? formatMinutes(today.avgMinutesToPickup) : dash}</div>
