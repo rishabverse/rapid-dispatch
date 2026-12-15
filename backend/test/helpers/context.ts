@@ -1,0 +1,54 @@
+import type { Pool } from 'pg';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach } from 'vitest';
+import { createApp } from '../../src/app.js';
+import type { CreateBookingRequest, Hospital } from '../../src/types/api.js';
+import { createTestPool, resetDatabase } from './testDb.js';
+
+export const WEB_ORIGIN = 'http://localhost:5173';
+
+export interface TestContext {
+  pool: Pool;
+  api: ReturnType<typeof request>;
+  /** Seeded hospitals, sorted by name (refreshed before each test). */
+  hospitals: Hospital[];
+}
+
+/**
+ * Registers hooks for one integration test file: a pool on the test DB, an
+ * in-process app, and a fresh, seeded database before every test.
+ */
+export function useTestContext(): TestContext {
+  const ctx = {} as TestContext;
+
+  beforeAll(() => {
+    ctx.pool = createTestPool();
+    ctx.api = request(createApp({ pool: ctx.pool, webOrigins: [WEB_ORIGIN], logRequests: false }));
+  });
+
+  beforeEach(async () => {
+    await resetDatabase(ctx.pool);
+    ctx.hospitals = (await ctx.api.get('/hospitals')).body.data;
+  });
+
+  afterAll(async () => {
+    await ctx.pool.end();
+  });
+
+  return ctx;
+}
+
+/** A valid POST /bookings body; override any field. */
+export function bookingBody(
+  hospitalId: string,
+  overrides: Partial<Record<keyof CreateBookingRequest, unknown>> = {},
+): Record<string, unknown> {
+  return {
+    patientName: 'Ravi Kumar',
+    phone: '9876543210',
+    pickup: { latitude: 17.4401, longitude: 78.3489 },
+    hospitalId,
+    priority: 'normal',
+    ...overrides,
+  };
+}

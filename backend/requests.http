@@ -1,0 +1,110 @@
+### RapidDispatch API: click "Send Request" above each block
+### (VS Code extension "REST Client" by Huachao Mao, or JetBrains HTTP Client).
+### Start the API first: `docker compose up --build` or `npm run dev`.
+
+@base = http://localhost:4000
+
+### Health: 200 {status:"ok", db:"up"}
+GET {{base}}/health
+
+### Hospitals (run this first: later requests use its first id)
+# @name hospitals
+GET {{base}}/hospitals
+
+### Ambulances: whole fleet
+GET {{base}}/ambulances
+
+### Ambulances: only free ALS units
+GET {{base}}/ambulances?status=available&type=ALS
+
+### Create a critical booking: 201 + Location header
+# @name created
+POST {{base}}/bookings
+Content-Type: application/json
+
+{
+  "patientName": "Ravi Kumar",
+  "phone": "98765 43210",
+  "pickup": { "latitude": 17.4401, "longitude": 78.3489 },
+  "hospitalId": "{{hospitals.response.body.$.data[0].id}}",
+  "priority": "critical",
+  "notes": "Chest pain, conscious"
+}
+
+### Create a normal booking
+POST {{base}}/bookings
+Content-Type: application/json
+
+{
+  "patientName": "Sita Devi",
+  "phone": "+919123456780",
+  "pickup": { "latitude": 17.3616, "longitude": 78.4747 },
+  "hospitalId": "{{hospitals.response.body.$.data[1].id}}",
+  "priority": "normal"
+}
+
+### Get the booking just created, with its status history
+GET {{base}}/bookings/{{created.response.body.$.id}}
+
+### Board query: active bookings, critical first
+GET {{base}}/bookings?active=true&pageSize=100
+
+### Filters + pagination
+GET {{base}}/bookings?status=requested,assigned&priority=critical,urgent&page=1&pageSize=5
+
+### ---------- Errors you should see ----------
+
+### 400 VALIDATION_ERROR: one message per bad field
+POST {{base}}/bookings
+Content-Type: application/json
+
+{
+  "patientName": "R",
+  "phone": "12345",
+  "pickup": { "latitude": 12.97, "longitude": 77.59 },
+  "hospitalId": "not-a-uuid",
+  "priority": "high",
+  "foo": 1
+}
+
+### 400 VALIDATION_ERROR: every field missing
+POST {{base}}/bookings
+Content-Type: application/json
+
+{}
+
+### 400: malformed JSON
+POST {{base}}/bookings
+Content-Type: application/json
+
+{"patientName":
+
+### 415: body is not JSON
+POST {{base}}/bookings
+Content-Type: text/plain
+
+hello
+
+### 404 HOSPITAL_NOT_FOUND
+POST {{base}}/bookings
+Content-Type: application/json
+
+{
+  "patientName": "Ravi Kumar",
+  "phone": "9876543210",
+  "pickup": { "latitude": 17.4401, "longitude": 78.3489 },
+  "hospitalId": "11111111-1111-4111-8111-111111111111",
+  "priority": "urgent"
+}
+
+### 400 INVALID_ID
+GET {{base}}/bookings/123
+
+### 404 BOOKING_NOT_FOUND
+GET {{base}}/bookings/11111111-1111-4111-8111-111111111111
+
+### 400 INVALID_QUERY
+GET {{base}}/bookings?status=flying&pageSize=500
+
+### 404 ROUTE_NOT_FOUND
+GET {{base}}/nope
