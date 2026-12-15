@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
+import { API_PREFIX } from '../api/client';
 import type { Ambulance, Booking, BookingDetail, DailySummary, Hospital } from '../types/api';
 
 /**
@@ -72,14 +73,16 @@ export function mockApi(...handlers: Handler[]): MockCall[] {
   return calls;
 }
 
-/** Handler for `METHOD /path` (exact pathname). */
+/** Handler for `METHOD /path`: the path after the API prefix, e.g. `/bookings`. */
 export function on(
   method: string,
   pathname: string,
   respond: (call: MockCall) => { status?: number; body: unknown },
 ): Handler {
   return (call) =>
-    call.method === method && call.url.pathname === pathname ? respond(call) : undefined;
+    call.method === method && call.url.pathname === API_PREFIX + pathname
+      ? respond(call)
+      : undefined;
 }
 
 // ---------- fixtures (seed-like data) ----------
