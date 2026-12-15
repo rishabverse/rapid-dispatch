@@ -178,7 +178,11 @@ function AmbulancePanel({ booking: b }: { booking: BookingDetail }) {
         </>
       ) : (
         <p className="panel__empty">
-          {b.status === 'cancelled' ? 'None: cancelled before assignment.' : 'Not assigned yet.'}
+          {b.status === 'cancelled'
+            ? 'None: cancelled before assignment.'
+            : b.noAmbulanceSince
+              ? `No ambulance free since ${formatTime(b.noAmbulanceSince)} · auto-assigns when one frees up.`
+              : 'Not assigned yet.'}
         </p>
       )}
     </section>

@@ -103,6 +103,35 @@ describe('BoardPage', () => {
     );
   });
 
+  it('flags a request waiting past its target and says it will be auto-assigned', async () => {
+    const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+    const late = makeBooking({
+      patientName: 'Ravi Kumar',
+      priority: 'critical',
+      createdAt: minutesAgo(7),
+      noAmbulanceSince: minutesAgo(7),
+    });
+    const inTime = makeBooking({ patientName: 'Asha Rao', createdAt: minutesAgo(3) }); // normal: 10
+    mockApi(
+      on('GET', '/bookings', () => ({ body: page([late, inTime]) })),
+      on('GET', '/ambulances', () => ({ body: { data: fleet } })),
+      summaryHandler(),
+    );
+    renderWithProviders(<BoardPage />);
+
+    const card = await screen.findByRole('article', { name: 'Ravi Kumar, critical' });
+    expect(card).toHaveClass('card--overdue');
+    expect(card).toHaveTextContent('Waiting 7 min · over 2 min target');
+    expect(card).toHaveTextContent('No ambulance free · auto-assigns when one frees up');
+
+    const ok = screen.getByRole('article', { name: 'Asha Rao, normal' });
+    expect(ok).not.toHaveClass('card--overdue');
+    expect(ok).not.toHaveTextContent(/target|auto-assigns/);
+
+    const kpis = screen.getByRole('region', { name: 'Summary' });
+    expect(within(kpis).getByText('Over target wait').nextSibling).toHaveTextContent('1');
+  });
+
   it('shows "All clear" when nothing is active', async () => {
     mockApi(
       on('GET', '/bookings', () => ({ body: page([]) })),

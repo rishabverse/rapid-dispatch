@@ -198,6 +198,27 @@
   border-color: var(--brand-line);
 }
 
+.card--overdue {
+  border-color: var(--brand);
+  box-shadow: inset 4px 0 0 var(--brand);
+}
+
+.card__wait {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--ink-2);
+  background: var(--chip);
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+}
+
+.card__wait--over {
+  background: var(--brand-tint);
+  color: var(--brand-ink);
+}
+
 .card--skeleton {
   gap: 10px;
 }

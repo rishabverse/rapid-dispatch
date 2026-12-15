@@ -22,7 +22,6 @@ interface Form {
   hospitalId: string;
   priority: BookingPriority | '';
   notes: string;
-  assignNow: boolean;
 }
 
 const EMPTY: Form = {
@@ -33,7 +32,6 @@ const EMPTY: Form = {
   hospitalId: '',
   priority: '',
   notes: '',
-  assignNow: true,
 };
 
 /** Field-error keys as the API sends them (dotted paths) -> the field that shows them. */
@@ -120,15 +118,7 @@ export function NewBookingDialog({
     create.mutate(toRequest(form, confirmNewIncident), {
       onSuccess: (booking) => {
         setDuplicates(null);
-        if (!form.assignNow) {
-          onNotice({
-            kind: 'ok',
-            title: 'Booking created',
-            text: `${booking.patientName} is waiting in Requested.`,
-          });
-          onClose();
-          return;
-        }
+        // Always try to assign at once; if nothing is free, auto-dispatch takes over.
         assign.mutate(booking.id, {
           onSuccess: (result) => onNotice(assignedNotice(result)),
           onError: (error) => onNotice(errorNotice(error, booking)),
@@ -386,15 +376,6 @@ export function NewBookingDialog({
             />
           )}
         </Field>
-
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={form.assignNow}
-            onChange={(e) => set('assignNow', e.target.checked)}
-          />
-          Assign nearest ambulance right after creating
-        </label>
       </form>
     </Dialog>
   );

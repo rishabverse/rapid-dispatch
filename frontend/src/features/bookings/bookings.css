@@ -273,18 +273,6 @@
   font-weight: 700;
 }
 
-.check {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--ink-2);
-}
-
-.check input {
-  width: 18px;
-  height: 18px;
-}
-
 /* ---------- duplicate dialog ---------- */
 
 .dup-list {

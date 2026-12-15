@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { formatMinutes } from '../../lib/format';
+import { waitState } from '../../lib/wait';
 import type { Ambulance, Booking, DailySummary } from '../../types/api';
 
 function Kpi({ label, children, tone }: { label: string; children: ReactNode; tone?: 'alert' }) {
@@ -21,15 +22,18 @@ export function KpiStrip({
   total,
   ambulances,
   today,
+  now,
 }: {
   bookings: Booking[] | undefined;
   total: number | undefined;
   ambulances: Ambulance[] | undefined;
   today: DailySummary | undefined;
+  now: number;
 }) {
   const criticalWaiting = bookings?.filter(
     (b) => b.priority === 'critical' && b.status === 'requested',
   ).length;
+  const overdue = bookings?.filter((b) => waitState(b, now)?.overdue).length;
   const free = ambulances?.filter((a) => a.status === 'available');
   const dash = '—';
 
@@ -38,6 +42,9 @@ export function KpiStrip({
       <Kpi label="Active bookings">{total ?? dash}</Kpi>
       <Kpi label="Critical, waiting for ambulance" tone="alert">
         {criticalWaiting ?? dash}
+      </Kpi>
+      <Kpi label="Over target wait" tone={overdue ? 'alert' : undefined}>
+        {overdue ?? dash}
       </Kpi>
       <Kpi label="Ambulances available">
         {free ? free.length : dash}

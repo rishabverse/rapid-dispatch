@@ -66,6 +66,7 @@ export function BoardPage() {
         total={total}
         ambulances={ambulances.data?.data}
         today={today.data}
+        now={now}
       />
 
       <div className="filters">

@@ -118,7 +118,9 @@ describe('card actions', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('No ambulance available');
-    expect(alert).toHaveTextContent('Farhan Ali stays in Requested');
+    expect(alert).toHaveTextContent(
+      'Farhan Ali is waiting in Requested and will be auto-assigned as soon as one is free',
+    );
   });
 
   it('moves a booking on with PATCH and the explicit next status', async () => {
