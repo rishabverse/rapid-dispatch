@@ -23,6 +23,7 @@ const booking: Booking = {
   distanceKm: 2.31,
   etaMinutes: 7,
   notes: null,
+  noAmbulanceSince: null,
   createdAt: '2026-12-15T10:20:00.000Z',
   updatedAt: '2026-12-15T10:21:04.000Z',
 };
@@ -91,6 +92,24 @@ describe('notificationsFor', () => {
         text: smsText(completed),
       },
     ]);
+  });
+
+  it('puts the waiting SMS first when no ambulance was free at first', () => {
+    const history = [
+      entry('requested', '2026-12-15T10:20:00.000Z'),
+      entry('assigned', '2026-12-15T10:31:00.000Z'),
+    ];
+    const waited = { ...booking, noAmbulanceSince: '2026-12-15T10:20:01.000Z' };
+    const sms = notificationsFor(waited, history);
+    expect(sms.map((n) => [n.event, n.at])).toEqual([
+      ['booking.waiting', '2026-12-15T10:20:01.000Z'],
+      ['booking.assigned', '2026-12-15T10:31:00.000Z'],
+    ]);
+    expect(sms[0]!.text).toBe(
+      'RapidDispatch: Hi Ravi, we have your request. All ambulances are busy right now; the ' +
+        'nearest one will be sent to you as soon as it is free. In a life-threatening ' +
+        'emergency also call 108.',
+    );
   });
 
   it('has nothing for a booking cancelled before assignment', () => {

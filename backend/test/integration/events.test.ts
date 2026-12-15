@@ -77,6 +77,41 @@ describe('patient SMS events (published after commit)', () => {
     expect(ctx.events.published.map((e) => e.type)).toEqual(['booking.assigned']);
   });
 
+  it('texts a waiting patient once, the first time no ambulance is free', async () => {
+    const booking = await create({ priority: 'critical', patientName: 'Ravi Kumar' });
+    await ctx.pool.query(`UPDATE ambulances SET status = 'busy'`);
+
+    expect((await assign(booking.id)).status).toBe(409);
+    expect((await assign(booking.id)).status).toBe(409); // a retry: no second SMS
+    expect(ctx.events.published.map((e) => e.type)).toEqual(['booking.waiting']);
+
+    const res = await ctx.api.get(`/bookings/${booking.id}`);
+    expect(res.body.status).toBe('requested');
+    expect(res.body.noAmbulanceSince).toEqual(expect.any(String));
+    expect(ctx.events.published[0]).toMatchObject({
+      eventId: `booking.waiting:${booking.id}`,
+      occurredAt: res.body.noAmbulanceSince,
+      payload: { ambulance: null, etaMinutes: null },
+    });
+    expect(res.body.notifications).toEqual([
+      {
+        event: 'booking.waiting',
+        at: res.body.noAmbulanceSince,
+        to: booking.phone,
+        text: smsText(ctx.events.published[0]!),
+      },
+    ]);
+
+    // Once a unit frees up and it is assigned, the assignment SMS follows.
+    await ctx.pool.query(`UPDATE ambulances SET status = 'available'`);
+    expect((await assign(booking.id)).status).toBe(200);
+    const after = await ctx.api.get(`/bookings/${booking.id}`);
+    expect(after.body.notifications.map((n: { event: string }) => n.event)).toEqual([
+      'booking.waiting',
+      'booking.assigned',
+    ]);
+  });
+
   it('still answers 200 when the queue is down: the booking is right, only the SMS is lost', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(ctx.events, 'publish').mockRejectedValue(new Error('queue unreachable'));

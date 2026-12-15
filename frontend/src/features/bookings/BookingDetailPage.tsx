@@ -186,6 +186,7 @@ function AmbulancePanel({ booking: b }: { booking: BookingDetail }) {
 }
 
 const SMS_LABEL: Record<PatientNotification['event'], string> = {
+  'booking.waiting': 'Waiting for ambulance',
   'booking.assigned': 'Ambulance assigned',
   'booking.completed': 'Trip completed',
 };

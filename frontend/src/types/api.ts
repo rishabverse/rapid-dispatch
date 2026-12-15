@@ -51,6 +51,8 @@ export interface Booking {
   distanceKm: number | null;
   etaMinutes: number | null;
   notes: string | null;
+  /** First time an assign found no free ambulance (the booking is waiting for one). */
+  noAmbulanceSince: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -70,7 +72,7 @@ export interface StatusHistoryEntry {
  * the notification worker uses.
  */
 export interface PatientNotification {
-  event: 'booking.assigned' | 'booking.completed';
+  event: 'booking.waiting' | 'booking.assigned' | 'booking.completed';
   /** When the status change happened; the SMS is queued right after it. */
   at: string;
   /** E.164, the booking's phone. */

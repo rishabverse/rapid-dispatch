@@ -42,3 +42,14 @@ export const ON_TRIP_STATUSES: readonly BookingStatus[] = [
   'at_pickup',
   'to_hospital',
 ];
+
+/**
+ * Target wait, in minutes from request to an ambulance being assigned. Past
+ * it the board flags the booking as over target; nothing is ever cancelled
+ * automatically. Shared with the frontend through the types copy.
+ */
+export const WAIT_TARGET_MINUTES: Readonly<Record<BookingPriority, number>> = {
+  critical: 2,
+  urgent: 5,
+  normal: 10,
+};

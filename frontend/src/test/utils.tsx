@@ -115,6 +115,7 @@ export function makeBooking(overrides: Partial<Booking> = {}): Booking {
     distanceKm: null,
     etaMinutes: null,
     notes: null,
+    noAmbulanceSince: null,
     createdAt: new Date(Date.now() - 5 * 60_000).toISOString(),
     updatedAt: new Date().toISOString(),
     ...overrides,

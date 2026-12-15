@@ -15,6 +15,7 @@ interface BookingRow {
   distance_km: string | null; // numeric comes back from pg as a string
   eta_minutes: number | null;
   notes: string | null;
+  no_ambulance_since: Date | null;
   created_at: Date;
   updated_at: Date;
   hospital_id: string;
@@ -27,7 +28,7 @@ interface BookingRow {
 const BOOKING_SELECT = `
   SELECT b.id, b.patient_name, b.phone, b.pickup_latitude, b.pickup_longitude,
          b.priority, b.status, b.distance_km, b.eta_minutes, b.notes,
-         b.created_at, b.updated_at,
+         b.no_ambulance_since, b.created_at, b.updated_at,
          h.id AS hospital_id, h.name AS hospital_name,
          a.id AS ambulance_id, a.vehicle_number AS ambulance_vehicle_number,
          a.type AS ambulance_type
@@ -52,9 +53,37 @@ function toBooking(r: BookingRow): Booking {
     distanceKm: r.distance_km === null ? null : Number(r.distance_km),
     etaMinutes: r.eta_minutes,
     notes: r.notes,
+    noAmbulanceSince: r.no_ambulance_since?.toISOString() ?? null,
     createdAt: r.created_at.toISOString(),
     updatedAt: r.updated_at.toISOString(),
   };
+}
+
+/**
+ * Records the first time an assign found no free ambulance. Only the first
+ * attempt counts (guarded by IS NULL), and only while the booking is still
+ * waiting. Returns whether this call set it.
+ */
+export async function markNoAmbulance(db: Queryable, id: string): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `UPDATE bookings
+        SET no_ambulance_since = now(), updated_at = now()
+      WHERE id = $1 AND status = 'requested' AND no_ambulance_since IS NULL`,
+    [id],
+  );
+  return rowCount === 1;
+}
+
+/** Waiting bookings in dispatch order: critical first, then oldest. */
+export async function findWaitingBookingIds(db: Queryable, limit: number): Promise<string[]> {
+  const { rows } = await db.query<{ id: string }>(
+    `SELECT id FROM bookings
+      WHERE status = 'requested'
+      ORDER BY priority, created_at, id
+      LIMIT $1`,
+    [limit],
+  );
+  return rows.map((r) => r.id);
 }
 
 export async function insertBooking(db: Queryable, input: CreateBookingInput): Promise<string> {

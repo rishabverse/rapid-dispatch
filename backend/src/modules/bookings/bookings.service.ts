@@ -34,6 +34,7 @@ import {
   listBookings as listBookingRows,
   lockBooking,
   markBookingAssigned,
+  markNoAmbulance,
   setBookingStatus,
   type LockedBooking,
 } from './bookings.repository.js';
@@ -130,7 +131,9 @@ async function publishAfterCommit(
 ): Promise<void> {
   const status = type === 'booking.assigned' ? 'assigned' : 'completed';
   const changedAt =
-    [...booking.history].reverse().find((h) => h.toStatus === status)?.changedAt ??
+    (type === 'booking.waiting'
+      ? booking.noAmbulanceSince
+      : [...booking.history].reverse().find((h) => h.toStatus === status)?.changedAt) ??
     new Date().toISOString();
   try {
     await events.publish(bookingEvent(type, booking, changedAt));
@@ -233,6 +236,13 @@ export async function assignBooking(
       };
     });
   } catch (err) {
+    // No free ambulance: the first time, record it and tell the patient
+    // they are waiting (one SMS, however many attempts follow).
+    if (err instanceof AppError && err.code === 'NO_AMBULANCE_AVAILABLE') {
+      if (await markNoAmbulance(pool, id)) {
+        await publishAfterCommit(deps.events, 'booking.waiting', await getBooking(pool, id));
+      }
+    }
     if (isDoubleAssignment(err)) {
       throw new AppError(
         409,
