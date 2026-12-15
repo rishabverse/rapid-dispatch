@@ -20,7 +20,7 @@ docs/            feature scoping document
 
 ## Prerequisites
 
-- Node.js 18.18+ (22 recommended, see `.nvmrc`) and npm 9+
+- Node.js 22.12+ (see `.nvmrc`; `nvm use`) and npm 10+
 - Docker with Compose v2
 
 ## Infrastructure (Docker Compose)

@@ -8,7 +8,7 @@
     "apps/*"
   ],
   "engines": {
-    "node": ">=18.18"
+    "node": ">=22.12"
   },
   "scripts": {
     "build": "npm run build --workspaces --if-present",
@@ -16,7 +16,7 @@
     "db:migrate": "npm run db:migrate -w @rapid-dispatch/api",
     "db:seed": "npm run db:seed -w @rapid-dispatch/api",
     "db:setup": "npm run db:setup -w @rapid-dispatch/api",
-    "test": "npm run test --workspaces --if-present",
+    "test": "npm run build -w @rapid-dispatch/shared && npm run test --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
