@@ -73,7 +73,7 @@ export const openApiDocument = {
       'Ambulance booking and dispatch for one city (Hyderabad). Made-up data only.\n\n' +
       'Every error uses one envelope: `{ "error": { "code", "message", "details?" } }`.',
   },
-  servers: [{ url: '/', description: 'This server' }],
+  servers: [{ url: '/api/v1', description: 'This server, API version 1' }],
   tags: [
     { name: 'Bookings', description: 'Create, list and track bookings' },
     { name: 'Fleet', description: 'Ambulances and hospitals' },
@@ -82,6 +82,8 @@ export const openApiDocument = {
   ],
   paths: {
     '/health': {
+      // Unversioned: served at the root, not under /api/v1.
+      servers: [{ url: '/', description: 'This server' }],
       get: {
         tags: ['System'],
         summary: 'Liveness and database ping',
@@ -122,7 +124,10 @@ export const openApiDocument = {
           '201': {
             description: 'Created. `Location` header points to the new booking.',
             headers: {
-              Location: { schema: { type: 'string' }, example: `/bookings/${exampleBooking.id}` },
+              Location: {
+                schema: { type: 'string' },
+                example: `/api/v1/bookings/${exampleBooking.id}`,
+              },
             },
             content: json(ref('BookingDetail'), {
               ...exampleBooking,

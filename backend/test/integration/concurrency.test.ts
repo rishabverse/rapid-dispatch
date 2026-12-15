@@ -12,14 +12,16 @@ import { raceWhileLocked } from '../helpers/race.js';
 const ctx = useTestContext();
 
 async function create(overrides: Parameters<typeof bookingBody>[1] = {}): Promise<BookingDetail> {
-  const res = await ctx.api.post('/bookings').send(bookingBody(ctx.hospitals[0]!.id, overrides));
+  const res = await ctx.api
+    .post('/api/v1/bookings')
+    .send(bookingBody(ctx.hospitals[0]!.id, overrides));
   expect(res.status).toBe(201);
   return res.body;
 }
 
-const assign = (id: string) => ctx.api.post(`/bookings/${id}/assign`);
+const assign = (id: string) => ctx.api.post(`/api/v1/bookings/${id}/assign`);
 const patch = (id: string, status: string) =>
-  ctx.api.patch(`/bookings/${id}/status`).send({ status });
+  ctx.api.patch(`/api/v1/bookings/${id}/status`).send({ status });
 
 /** Invariant: no ambulance is on two active bookings, and busy <=> on exactly one. */
 async function expectFleetConsistent(): Promise<void> {
@@ -62,7 +64,7 @@ describe('concurrency', () => {
       `SELECT count(*)::int AS n FROM ambulances WHERE status = 'busy'`,
     );
     expect(rows[0].n).toBe(1);
-    expect((await ctx.api.get(`/bookings/${booking.id}`)).body.history).toHaveLength(2);
+    expect((await ctx.api.get(`/api/v1/bookings/${booking.id}`)).body.history).toHaveLength(2);
     await expectFleetConsistent();
   });
 
@@ -106,7 +108,7 @@ describe('concurrency', () => {
     expect(completed!.status).toBe(200);
     expect(cancelled!.status).toBe(409);
 
-    const detail: BookingDetail = (await ctx.api.get(`/bookings/${booking.id}`)).body;
+    const detail: BookingDetail = (await ctx.api.get(`/api/v1/bookings/${booking.id}`)).body;
     expect(detail.status).toBe('completed');
     expect(detail.history.filter((h) => h.toStatus === 'completed')).toHaveLength(1);
     await expectFleetConsistent();
@@ -124,7 +126,7 @@ describe('concurrency', () => {
       () => Promise.all([patch(booking.id, 'to_hospital'), patch(booking.id, 'cancelled')]),
     );
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
-    expect((await ctx.api.get(`/bookings/${booking.id}`)).body.history).toHaveLength(5);
+    expect((await ctx.api.get(`/api/v1/bookings/${booking.id}`)).body.history).toHaveLength(5);
     await expectFleetConsistent();
   });
 
@@ -133,7 +135,7 @@ describe('concurrency', () => {
     await raceWhileLocked(ctx.pool, 'LOCK TABLE bookings IN EXCLUSIVE MODE', 2, () =>
       Promise.all([assign(booking.id), patch(booking.id, 'cancelled')]),
     );
-    const detail: BookingDetail = (await ctx.api.get(`/bookings/${booking.id}`)).body;
+    const detail: BookingDetail = (await ctx.api.get(`/api/v1/bookings/${booking.id}`)).body;
     // Either cancel ran first (assign then 409) or assign ran first (cancel then frees it).
     expect(detail.status).toBe('cancelled');
     await expectFleetConsistent();

@@ -38,7 +38,7 @@ export function useTestContext(): TestContext {
   beforeEach(async () => {
     ctx.events = new InMemoryQueue();
     await resetDatabase(ctx.pool);
-    ctx.hospitals = (await ctx.api.get('/hospitals')).body.data;
+    ctx.hospitals = (await ctx.api.get('/api/v1/hospitals')).body.data;
   });
 
   afterAll(async () => {

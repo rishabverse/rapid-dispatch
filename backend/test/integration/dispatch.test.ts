@@ -44,15 +44,16 @@ beforeAll(() => {
 
 async function create(overrides: Parameters<typeof bookingBody>[1] = {}): Promise<BookingDetail> {
   const res = await api
-    .post('/bookings')
+    .post('/api/v1/bookings')
     .send(bookingBody(ctx.hospitals[0]!.id, { pickup: KONDAPUR, ...overrides }));
   expect(res.status).toBe(201);
   return res.body;
 }
 
-const assign = (id: string) => api.post(`/bookings/${id}/assign`);
-const patch = (id: string, body: object) => api.patch(`/bookings/${id}/status`).send(body);
-const get = async (id: string): Promise<BookingDetail> => (await api.get(`/bookings/${id}`)).body;
+const assign = (id: string) => api.post(`/api/v1/bookings/${id}/assign`);
+const patch = (id: string, body: object) => api.patch(`/api/v1/bookings/${id}/status`).send(body);
+const get = async (id: string): Promise<BookingDetail> =>
+  (await api.get(`/api/v1/bookings/${id}`)).body;
 
 /** One real trip on TS09EA1012, every other unit busy: the fleet is full. */
 async function fullFleetWithOneTrip(): Promise<BookingDetail> {

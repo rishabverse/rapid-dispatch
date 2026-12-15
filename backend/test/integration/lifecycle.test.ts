@@ -10,14 +10,15 @@ const KONDAPUR = { latitude: 17.4622, longitude: 78.3568 };
 
 async function create(overrides: Parameters<typeof bookingBody>[1] = {}): Promise<BookingDetail> {
   const res = await ctx.api
-    .post('/bookings')
+    .post('/api/v1/bookings')
     .send(bookingBody(ctx.hospitals[0]!.id, { pickup: KONDAPUR, ...overrides }));
   expect(res.status).toBe(201);
   return res.body;
 }
 
-const assign = (id: string) => ctx.api.post(`/bookings/${id}/assign`);
-const patch = (id: string, body: object) => ctx.api.patch(`/bookings/${id}/status`).send(body);
+const assign = (id: string) => ctx.api.post(`/api/v1/bookings/${id}/assign`);
+const patch = (id: string, body: object) =>
+  ctx.api.patch(`/api/v1/bookings/${id}/status`).send(body);
 
 async function ambulance(vehicleNumber: string) {
   const { rows } = await ctx.pool.query(
@@ -92,7 +93,7 @@ describe('POST /bookings/:id/assign', () => {
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('NO_AMBULANCE_AVAILABLE');
 
-    const after = (await ctx.api.get(`/bookings/${booking.id}`)).body as BookingDetail;
+    const after = (await ctx.api.get(`/api/v1/bookings/${booking.id}`)).body as BookingDetail;
     expect(after.status).toBe('requested');
     expect(after.ambulance).toBeNull();
     expect(after.history).toHaveLength(1);

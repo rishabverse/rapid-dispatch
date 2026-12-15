@@ -9,7 +9,7 @@ const ctx = useTestContext();
 
 describe('GET /ambulances', () => {
   it('lists the seeded fleet sorted by vehicle number, all available', async () => {
-    const res = await ctx.api.get('/ambulances');
+    const res = await ctx.api.get('/api/v1/ambulances');
     expect(res.status).toBe(200);
     const fleet: Ambulance[] = res.body.data;
     expect(fleet).toHaveLength(12);
@@ -27,13 +27,16 @@ describe('GET /ambulances', () => {
   });
 
   it('filters by type and status', async () => {
-    expect((await ctx.api.get('/ambulances?type=ALS')).body.data).toHaveLength(5);
-    expect((await ctx.api.get('/ambulances?type=BLS&status=available')).body.data).toHaveLength(7);
-    expect((await ctx.api.get('/ambulances?status=busy')).body.data).toHaveLength(0);
+    expect((await ctx.api.get('/api/v1/ambulances?type=ALS')).body.data).toHaveLength(5);
+    expect(
+      (await ctx.api.get('/api/v1/ambulances?type=BLS&status=available')).body.data,
+    ).toHaveLength(7);
+    expect((await ctx.api.get('/api/v1/ambulances?status=busy')).body.data).toHaveLength(0);
   });
 
   it('shows the booking a busy ambulance is serving', async () => {
-    const booking = (await ctx.api.post('/bookings').send(bookingBody(ctx.hospitals[0]!.id))).body;
+    const booking = (await ctx.api.post('/api/v1/bookings').send(bookingBody(ctx.hospitals[0]!.id)))
+      .body;
     // Assignment itself arrives in M5; put the rows in that state directly.
     await ctx.pool.query(
       `WITH a AS (UPDATE ambulances SET status = 'busy'
@@ -41,13 +44,13 @@ describe('GET /ambulances', () => {
        UPDATE bookings SET status = 'en_route', ambulance_id = (SELECT id FROM a) WHERE id = $1`,
       [booking.id],
     );
-    const busy: Ambulance[] = (await ctx.api.get('/ambulances?status=busy')).body.data;
+    const busy: Ambulance[] = (await ctx.api.get('/api/v1/ambulances?status=busy')).body.data;
     expect(busy).toHaveLength(1);
     expect(busy[0]).toMatchObject({ vehicleNumber: 'TS09EA1002', currentBookingId: booking.id });
   });
 
   it('rejects an unknown filter value', async () => {
-    const res = await ctx.api.get('/ambulances?type=XYZ');
+    const res = await ctx.api.get('/api/v1/ambulances?type=XYZ');
     expect(res.status).toBe(400);
     expect(res.body.error).toMatchObject({
       code: 'INVALID_QUERY',
@@ -58,7 +61,7 @@ describe('GET /ambulances', () => {
 
 describe('GET /hospitals', () => {
   it('lists the 6 seeded hospitals sorted by name', async () => {
-    const res = await ctx.api.get('/hospitals');
+    const res = await ctx.api.get('/api/v1/hospitals');
     expect(res.status).toBe(200);
     const names = res.body.data.map((h: { name: string }) => h.name);
     expect(names).toHaveLength(6);
@@ -80,16 +83,39 @@ describe('cross-cutting HTTP behaviour', () => {
   });
 
   it('unknown routes return 404 ROUTE_NOT_FOUND in the error envelope', async () => {
-    const res = await ctx.api.delete('/bookings');
+    const res = await ctx.api.delete('/api/v1/bookings');
     expect(res.status).toBe(404);
     expect(res.body).toEqual({
-      error: { code: 'ROUTE_NOT_FOUND', message: 'No route for DELETE /bookings' },
+      error: { code: 'ROUTE_NOT_FOUND', message: 'No route for DELETE /api/v1/bookings' },
     });
+  });
+
+  it('serves the API only under /api/v1', async () => {
+    expect((await ctx.api.get('/api/v1/hospitals')).status).toBe(200);
+    const old = await ctx.api.get('/hospitals');
+    expect(old.status).toBe(404);
+    expect(old.body.error.code).toBe('ROUTE_NOT_FOUND');
+  });
+
+  it('serves the docs under /api/v1 and redirects the old paths', async () => {
+    const spec = await ctx.api.get('/api/v1/openapi.json');
+    expect(spec.status).toBe(200);
+    expect(spec.body.servers[0].url).toBe('/api/v1');
+    expect((await ctx.api.get('/api/v1/docs/')).status).toBe(200);
+    for (const [from, to] of [
+      ['/', '/api/v1/docs'],
+      ['/docs', '/api/v1/docs'],
+      ['/openapi.json', '/api/v1/openapi.json'],
+    ]) {
+      const res = await ctx.api.get(from!);
+      expect(res.status).toBe(301);
+      expect(res.headers.location).toBe(to);
+    }
   });
 
   it('rejects bodies over 10 kb with 413', async () => {
     const res = await ctx.api
-      .post('/bookings')
+      .post('/api/v1/bookings')
       .send(bookingBody(ctx.hospitals[0]!.id, { notes: 'x'.repeat(11_000) }));
     expect(res.status).toBe(413);
     expect(res.body.error.code).toBe('PAYLOAD_TOO_LARGE');
@@ -106,7 +132,7 @@ describe('cross-cutting HTTP behaviour', () => {
     const api = request(createApp({ pool: deadPool, webOrigins: [], logRequests: false }));
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    const res = await api.get('/hospitals');
+    const res = await api.get('/api/v1/hospitals');
     expect(res.status).toBe(500);
     expect(res.body).toEqual({
       error: { code: 'INTERNAL_ERROR', message: 'Something went wrong.' },
