@@ -113,6 +113,14 @@ function isDoubleAssignment(err: unknown): boolean {
   return e?.code === '23505' && e.constraint === ONE_ACTIVE_BOOKING_INDEX;
 }
 
+/** Defence in depth: a guarded UPDATE found the status already changed. */
+const statusChangedMeanwhile = () =>
+  new AppError(
+    409,
+    'INVALID_TRANSITION',
+    'The booking was changed by someone else meanwhile. Reload and try again.',
+  );
+
 async function lockBookingOrThrow(client: PoolClient, id: string): Promise<LockedBooking> {
   const booking = await lockBooking(client, id);
   if (!booking) throw notFound('BOOKING_NOT_FOUND', `Booking ${id} does not exist.`);
@@ -160,8 +168,14 @@ export async function assignBooking(
       const etaMinutes = estimateEta(selection.distanceKm, eta);
       const ambulanceId = selection.ambulance.id;
 
+      // Guarded UPDATE (... AND status = 'requested'): the row lock makes this
+      // always succeed; if it ever does not, roll everything back.
+      if (
+        !(await markBookingAssigned(client, { bookingId: id, ambulanceId, distanceKm, etaMinutes }))
+      ) {
+        throw statusChangedMeanwhile();
+      }
       await markAmbulanceBusy(client, ambulanceId);
-      await markBookingAssigned(client, { bookingId: id, ambulanceId, distanceKm, etaMinutes });
       await insertHistory(client, {
         bookingId: id,
         fromStatus: 'requested',
@@ -216,7 +230,9 @@ export async function changeBookingStatus(
       });
     }
 
-    await setBookingStatus(client, id, booking.status, change.status);
+    if (!(await setBookingStatus(client, id, booking.status, change.status))) {
+      throw statusChangedMeanwhile();
+    }
     if (check.freesAmbulance && booking.ambulanceId) {
       await releaseAmbulance(
         client,

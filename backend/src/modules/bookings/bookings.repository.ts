@@ -235,17 +235,19 @@ export async function lockBooking(db: Queryable, id: string): Promise<LockedBook
     : null;
 }
 
+/** Returns false if the booking was no longer `requested` (nothing changed). */
 export async function markBookingAssigned(
   db: Queryable,
   a: { bookingId: string; ambulanceId: string; distanceKm: number; etaMinutes: number },
-): Promise<void> {
-  await db.query(
+): Promise<boolean> {
+  const { rowCount } = await db.query(
     `UPDATE bookings
         SET status = 'assigned', ambulance_id = $2, distance_km = $3, eta_minutes = $4,
             updated_at = now()
       WHERE id = $1 AND status = 'requested'`,
     [a.bookingId, a.ambulanceId, a.distanceKm, a.etaMinutes],
   );
+  return rowCount === 1;
 }
 
 /**
