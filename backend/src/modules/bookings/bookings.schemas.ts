@@ -123,3 +123,28 @@ export const ListBookingsQuery = z.strictObject({
   pageSize: wholeNumber('pageSize', 1, 100).default(20),
 });
 export type ListBookingsQuery = z.output<typeof ListBookingsQuery>;
+
+/** PATCH /bookings/:id/status body: the explicit target status (never "next"). */
+export const UpdateStatusBody = z
+  .strictObject(
+    {
+      status: z.enum(BOOKING_STATUSES, {
+        error: (issue) =>
+          issue.input === undefined
+            ? 'status is required'
+            : `status must be one of ${BOOKING_STATUSES.join(', ')}`,
+      }),
+      reason: z
+        .string(typeError('reason', 'a string'))
+        .trim()
+        .min(1, 'reason must not be empty')
+        .max(500, 'reason must be at most 500 characters')
+        .optional(),
+    },
+    { error: 'Body must be a JSON object' },
+  )
+  .refine((b) => b.reason === undefined || b.status === 'cancelled', {
+    message: 'reason is only allowed when cancelling',
+    path: ['reason'],
+  });
+export type UpdateStatusInput = z.output<typeof UpdateStatusBody>;

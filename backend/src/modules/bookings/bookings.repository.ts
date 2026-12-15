@@ -83,12 +83,14 @@ export async function insertHistory(
     fromStatus: BookingStatus | null;
     toStatus: BookingStatus;
     ambulanceId: string | null;
+    reason?: string | null;
   },
 ): Promise<void> {
   await db.query(
-    `INSERT INTO booking_status_history (booking_id, from_status, to_status, ambulance_id)
-     VALUES ($1, $2, $3, $4)`,
-    [entry.bookingId, entry.fromStatus, entry.toStatus, entry.ambulanceId],
+    `INSERT INTO booking_status_history
+       (booking_id, from_status, to_status, ambulance_id, reason)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [entry.bookingId, entry.fromStatus, entry.toStatus, entry.ambulanceId, entry.reason ?? null],
   );
 }
 
@@ -102,9 +104,10 @@ export async function findHistory(db: Queryable, bookingId: string): Promise<Sta
     from_status: BookingStatus | null;
     to_status: BookingStatus;
     ambulance_id: string | null;
+    reason: string | null;
     changed_at: Date;
   }>(
-    `SELECT from_status, to_status, ambulance_id, changed_at
+    `SELECT from_status, to_status, ambulance_id, reason, changed_at
        FROM booking_status_history
       WHERE booking_id = $1
       ORDER BY changed_at, id`,
@@ -114,6 +117,7 @@ export async function findHistory(db: Queryable, bookingId: string): Promise<Sta
     fromStatus: r.from_status,
     toStatus: r.to_status,
     ambulanceId: r.ambulance_id,
+    reason: r.reason,
     changedAt: r.changed_at.toISOString(),
   }));
 }
@@ -185,4 +189,78 @@ export async function findActiveBookingsByPhone(
     pickup: { latitude: r.pickup_latitude, longitude: r.pickup_longitude },
     createdAt: r.created_at.toISOString(),
   }));
+}
+
+/** The fields a status change or assignment needs, read under a row lock. */
+export interface LockedBooking {
+  id: string;
+  status: BookingStatus;
+  priority: BookingPriority;
+  pickup: { latitude: number; longitude: number };
+  hospitalId: string;
+  ambulanceId: string | null;
+}
+
+/**
+ * SELECT ... FOR UPDATE on one booking: every assign, status change and
+ * cancel takes this lock first, so changes to one booking run one at a time
+ * (races R1, R3). Returns null if the booking does not exist.
+ */
+export async function lockBooking(db: Queryable, id: string): Promise<LockedBooking | null> {
+  const { rows } = await db.query<{
+    id: string;
+    status: BookingStatus;
+    priority: BookingPriority;
+    pickup_latitude: number;
+    pickup_longitude: number;
+    hospital_id: string;
+    ambulance_id: string | null;
+  }>(
+    `SELECT id, status, priority, pickup_latitude, pickup_longitude, hospital_id, ambulance_id
+       FROM bookings
+      WHERE id = $1
+        FOR UPDATE`,
+    [id],
+  );
+  const r = rows[0];
+  return r
+    ? {
+        id: r.id,
+        status: r.status,
+        priority: r.priority,
+        pickup: { latitude: r.pickup_latitude, longitude: r.pickup_longitude },
+        hospitalId: r.hospital_id,
+        ambulanceId: r.ambulance_id,
+      }
+    : null;
+}
+
+export async function markBookingAssigned(
+  db: Queryable,
+  a: { bookingId: string; ambulanceId: string; distanceKm: number; etaMinutes: number },
+): Promise<void> {
+  await db.query(
+    `UPDATE bookings
+        SET status = 'assigned', ambulance_id = $2, distance_km = $3, eta_minutes = $4,
+            updated_at = now()
+      WHERE id = $1 AND status = 'requested'`,
+    [a.bookingId, a.ambulanceId, a.distanceKm, a.etaMinutes],
+  );
+}
+
+/**
+ * Moves a booking from `from` to `to`. The `AND status = $2` guard means the
+ * update only applies if nobody changed the status meanwhile.
+ */
+export async function setBookingStatus(
+  db: Queryable,
+  id: string,
+  from: BookingStatus,
+  to: BookingStatus,
+): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `UPDATE bookings SET status = $3, updated_at = now() WHERE id = $1 AND status = $2`,
+    [id, from, to],
+  );
+  return rowCount === 1;
 }

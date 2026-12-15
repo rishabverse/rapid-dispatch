@@ -1,14 +1,21 @@
 import { Router } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod';
+import type { EtaOptions } from '../../domain/eta.js';
 import { IdParam, parseOrThrow } from '../../validation.js';
-import { CreateBookingBody, ListBookingsQuery } from './bookings.schemas.js';
-import { createBooking, getBooking, listBookings } from './bookings.service.js';
+import { CreateBookingBody, ListBookingsQuery, UpdateStatusBody } from './bookings.schemas.js';
+import {
+  assignBooking,
+  changeBookingStatus,
+  createBooking,
+  getBooking,
+  listBookings,
+} from './bookings.service.js';
 
 const BookingParams = z.object({ id: IdParam });
 
 /** HTTP layer only: parse input, call the service, send the response. */
-export function bookingRoutes(pool: Pool): Router {
+export function bookingRoutes(pool: Pool, deps: { eta: EtaOptions }): Router {
   const router = Router();
 
   // F-03: 201 + Location header; the body is the new booking with its history.
@@ -28,6 +35,21 @@ export function bookingRoutes(pool: Pool): Router {
   router.get('/bookings/:id', async (req, res) => {
     const { id } = parseOrThrow(BookingParams, req.params, 'INVALID_ID');
     res.json(await getBooking(pool, id));
+  });
+
+  // F-06: nearest suitable ambulance, race-safe. No body.
+  router.post('/bookings/:id/assign', async (req, res) => {
+    const { id } = parseOrThrow(BookingParams, req.params, 'INVALID_ID');
+    res.json(await assignBooking(pool, id, deps.eta));
+  });
+
+  // F-07: explicit target status; illegal moves are 409 with allowedNext.
+  router.patch('/bookings/:id/status', async (req, res) => {
+    const { id } = parseOrThrow(BookingParams, req.params, 'INVALID_ID');
+    const body = parseOrThrow(UpdateStatusBody, req.body ?? {}, 'VALIDATION_ERROR');
+    res.json(
+      await changeBookingStatus(pool, id, { status: body.status, reason: body.reason ?? null }),
+    );
   });
 
   return router;

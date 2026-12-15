@@ -1,4 +1,5 @@
 import type { Queryable } from '../../db/transaction.js';
+import type { AmbulanceCandidate } from '../../domain/assignment.js';
 import type { Ambulance } from '../../types/api.js';
 import { ON_TRIP_STATUSES, type AmbulanceStatus, type AmbulanceType } from '../../types/enums.js';
 
@@ -46,4 +47,62 @@ export async function listAmbulances(
     [filter.status ?? null, filter.type ?? null, ON_TRIP_STATUSES],
   );
   return rows.map(toAmbulance);
+}
+
+/**
+ * Locks every currently available ambulance (scoping doc 6.3, race R2) and
+ * returns them as assignment candidates. Plain FOR UPDATE, in id order:
+ *  - a concurrent assign waits here; once the first commits, Postgres
+ *    re-checks status = 'available' and drops the ambulance it took;
+ *  - one global lock order (booking first, then ambulances by id) means
+ *    assign, status change and cancel cannot deadlock each other;
+ *  - not SKIP LOCKED, which could skip units the other transaction will not
+ *    take and report a false "no ambulance available" (doc 6.4).
+ */
+export async function lockAvailableAmbulances(db: Queryable): Promise<AmbulanceCandidate[]> {
+  const { rows } = await db.query<{
+    id: string;
+    vehicle_number: string;
+    type: AmbulanceType;
+    latitude: number;
+    longitude: number;
+  }>(
+    `SELECT id, vehicle_number, type, latitude, longitude
+       FROM ambulances
+      WHERE status = 'available'
+      ORDER BY id
+        FOR UPDATE`,
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    vehicleNumber: r.vehicle_number,
+    type: r.type,
+    latitude: r.latitude,
+    longitude: r.longitude,
+  }));
+}
+
+export async function markAmbulanceBusy(db: Queryable, id: string): Promise<void> {
+  await db.query(`UPDATE ambulances SET status = 'busy', updated_at = now() WHERE id = $1`, [id]);
+}
+
+/**
+ * Makes the ambulance available again. On completion it is now at the
+ * destination hospital, so its location moves there (scoping doc 5.1).
+ */
+export async function releaseAmbulance(
+  db: Queryable,
+  id: string,
+  moveToHospitalId: string | null,
+): Promise<void> {
+  await db.query(
+    `UPDATE ambulances
+        SET status = 'available',
+            -- no hospital given (cancel): the location stays as it is
+            latitude  = COALESCE((SELECT latitude  FROM hospitals WHERE id = $2), latitude),
+            longitude = COALESCE((SELECT longitude FROM hospitals WHERE id = $2), longitude),
+            updated_at = now()
+      WHERE id = $1`,
+    [id, moveToHospitalId],
+  );
 }

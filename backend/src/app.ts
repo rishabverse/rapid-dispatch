@@ -2,6 +2,7 @@ import cors from 'cors';
 import express, { type Express } from 'express';
 import type { Pool } from 'pg';
 import { docsRoutes } from './docs/docs.routes.js';
+import { DEFAULT_ETA_OPTIONS, type EtaOptions } from './domain/eta.js';
 import { errorHandler, routeNotFound } from './middleware/errorHandler.js';
 import { requestLog } from './middleware/requestLog.js';
 import { requireJson } from './middleware/requireJson.js';
@@ -14,6 +15,8 @@ export interface AppDeps {
   pool: Pool;
   /** Allowed CORS origins (the dispatcher UI). */
   webOrigins: string[];
+  /** ETA constants (defaults: 25 km/h, road factor 1.4). */
+  eta?: EtaOptions;
   /** One log line per request; off in tests to keep output readable. */
   logRequests?: boolean;
 }
@@ -33,7 +36,7 @@ export function createApp(deps: AppDeps): Express {
 
   app.use(docsRoutes());
   app.use(healthRoutes(deps.pool));
-  app.use(bookingRoutes(deps.pool));
+  app.use(bookingRoutes(deps.pool, { eta: deps.eta ?? DEFAULT_ETA_OPTIONS }));
   app.use(ambulanceRoutes(deps.pool));
   app.use(hospitalRoutes(deps.pool));
 

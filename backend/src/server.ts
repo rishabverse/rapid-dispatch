@@ -17,7 +17,7 @@ console.log(
     `seed: +${seeded.ambulancesInserted} ambulances, +${seeded.hospitalsInserted} hospitals`,
 );
 
-const app = createApp({ pool, webOrigins: config.webOrigins });
+const app = createApp({ pool, webOrigins: config.webOrigins, eta: config.eta });
 const server = app.listen(config.port, (error) => {
   if (error) {
     console.error('[api] failed to start', error);

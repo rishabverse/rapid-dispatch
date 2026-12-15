@@ -127,6 +127,7 @@ export const openApiDocument = {
                   fromStatus: null,
                   toStatus: 'requested',
                   ambulanceId: null,
+                  reason: null,
                   changedAt: exampleBooking.createdAt,
                 },
               ],
@@ -244,6 +245,96 @@ export const openApiDocument = {
           '404': errorResponse('Unknown booking', {
             error: { code: 'BOOKING_NOT_FOUND', message: 'Booking … does not exist.' },
           }),
+        },
+      },
+    },
+    '/bookings/{id}/assign': {
+      post: {
+        tags: ['Bookings'],
+        summary: 'Assign the nearest suitable ambulance',
+        description:
+          'No body. Critical → nearest **ALS**, else nearest BLS. Urgent / normal → nearest ' +
+          '**BLS** (ALS kept free for critical calls), else nearest ALS. Straight-line ' +
+          '(Haversine) distance; ties go to the lower vehicle number.\n\n' +
+          'Race-safe: the booking and the available ambulances are row-locked in one ' +
+          'transaction, so two dispatchers can never get the same ambulance, and a ' +
+          'unique index in the database backs this up.',
+        parameters: [bookingIdParam],
+        responses: {
+          '200': {
+            description: 'Assigned. The booking plus how the ambulance was chosen.',
+            content: json(ref('AssignResponse')),
+          },
+          '400': errorResponse('Malformed id', {
+            error: { code: 'INVALID_ID', message: 'id must be a valid UUID.' },
+          }),
+          '404': errorResponse('Unknown booking', {
+            error: { code: 'BOOKING_NOT_FOUND', message: 'Booking … does not exist.' },
+          }),
+          '409': errorResponse(
+            'Not assignable: already assigned (`INVALID_TRANSITION`), no ambulance free ' +
+              '(`NO_AMBULANCE_AVAILABLE`, booking stays requested), or a lost race ' +
+              '(`AMBULANCE_ALREADY_ASSIGNED`).',
+            {
+              error: {
+                code: 'INVALID_TRANSITION',
+                message:
+                  "Cannot assign: booking is 'assigned'. Only 'requested' bookings can be assigned.",
+                details: {
+                  from: 'assigned',
+                  to: 'assigned',
+                  allowedNext: ['en_route', 'cancelled'],
+                },
+              },
+            },
+          ),
+        },
+      },
+    },
+    '/bookings/{id}/status': {
+      patch: {
+        tags: ['Bookings'],
+        summary: 'Move a booking to its next status, or cancel it',
+        description:
+          'Order: requested → assigned → en_route → at_pickup → to_hospital → completed. ' +
+          'Cancel is allowed before to_hospital. `assigned` only via POST /assign. ' +
+          'On completed or cancelled the ambulance becomes available again ' +
+          '(on completion it moves to the hospital).',
+        parameters: [bookingIdParam],
+        requestBody: {
+          required: true,
+          content: json(ref('UpdateStatusRequest'), { status: 'en_route' }),
+        },
+        responses: {
+          '200': {
+            description: 'Updated booking with history',
+            content: json(ref('BookingDetail')),
+          },
+          '400': errorResponse('Invalid body or id', {
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'Request body is invalid.',
+              details: { fields: { reason: 'reason is only allowed when cancelling' } },
+            },
+          }),
+          '404': errorResponse('Unknown booking', {
+            error: { code: 'BOOKING_NOT_FOUND', message: 'Booking … does not exist.' },
+          }),
+          '409': errorResponse(
+            'Illegal move (`INVALID_TRANSITION`, with `allowedNext`) or `assigned` requested ' +
+              '(`USE_ASSIGN_ENDPOINT`).',
+            {
+              error: {
+                code: 'INVALID_TRANSITION',
+                message: "Cannot move booking from 'assigned' to 'at_pickup'.",
+                details: {
+                  from: 'assigned',
+                  to: 'at_pickup',
+                  allowedNext: ['en_route', 'cancelled'],
+                },
+              },
+            },
+          ),
         },
       },
     },
@@ -427,11 +518,12 @@ export const openApiDocument = {
       },
       StatusHistoryEntry: {
         type: 'object',
-        required: ['fromStatus', 'toStatus', 'ambulanceId', 'changedAt'],
+        required: ['fromStatus', 'toStatus', 'ambulanceId', 'reason', 'changedAt'],
         properties: {
           fromStatus: nullable({ type: 'string', enum: [...BOOKING_STATUSES] }),
           toStatus: { type: 'string', enum: [...BOOKING_STATUSES] },
           ambulanceId: nullable(uuid),
+          reason: { ...nullable({ type: 'string' }), description: 'e.g. a cancellation reason' },
           changedAt: isoDate,
         },
       },
@@ -444,6 +536,46 @@ export const openApiDocument = {
             properties: { history: { type: 'array', items: ref('StatusHistoryEntry') } },
           },
         ],
+      },
+      Assignment: {
+        type: 'object',
+        required: ['ambulance', 'distanceKm', 'etaMinutes', 'selectionReason'],
+        properties: {
+          ambulance: ref('AmbulanceRef'),
+          distanceKm: { type: 'number', description: 'Straight-line km, 2 decimals' },
+          etaMinutes: {
+            type: 'integer',
+            description: 'Rough estimate: km × 1.4 road factor at 25 km/h, minimum 2',
+          },
+          selectionReason: { type: 'string', example: 'ALS preferred for critical' },
+        },
+      },
+      AssignResponse: {
+        allOf: [
+          ref('BookingDetail'),
+          {
+            type: 'object',
+            required: ['assignment'],
+            properties: { assignment: ref('Assignment') },
+          },
+        ],
+      },
+      UpdateStatusRequest: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['status'],
+        properties: {
+          status: {
+            type: 'string',
+            enum: [...BOOKING_STATUSES],
+            description: 'The explicit target status (not "next"), so a double click cannot skip.',
+          },
+          reason: {
+            type: 'string',
+            maxLength: 500,
+            description: 'Only with status "cancelled".',
+          },
+        },
       },
       Pagination: {
         type: 'object',

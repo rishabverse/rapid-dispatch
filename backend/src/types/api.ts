@@ -56,11 +56,34 @@ export interface StatusHistoryEntry {
   fromStatus: BookingStatus | null;
   toStatus: BookingStatus;
   ambulanceId: string | null;
+  /** Free text given with the change, e.g. a cancellation reason. */
+  reason: string | null;
   changedAt: string;
 }
 
 export interface BookingDetail extends Booking {
   history: StatusHistoryEntry[];
+}
+
+/** Why and how an ambulance was chosen (POST /bookings/:id/assign). */
+export interface Assignment {
+  ambulance: AmbulanceRef;
+  /** Straight-line km from the ambulance to the pickup, 2 decimals. */
+  distanceKm: number;
+  /** Rough estimate: road factor 1.4 at 25 km/h, minimum 2 minutes. */
+  etaMinutes: number;
+  selectionReason: string;
+}
+
+export interface AssignResponse extends BookingDetail {
+  assignment: Assignment;
+}
+
+/** PATCH /bookings/:id/status body. */
+export interface UpdateStatusRequest {
+  status: BookingStatus;
+  /** Only with status "cancelled". */
+  reason?: string;
 }
 
 export interface Pagination {

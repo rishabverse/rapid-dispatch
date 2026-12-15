@@ -39,6 +39,7 @@ describe('POST /bookings', () => {
         fromStatus: null,
         toStatus: 'requested',
         ambulanceId: null,
+        reason: null,
         changedAt: res.body.createdAt,
       },
     ]);

@@ -1,8 +1,23 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { withTransaction } from '../../db/transaction.js';
+import { selectAmbulance } from '../../domain/assignment.js';
 import { DUPLICATE_RADIUS_METERS, findPossibleDuplicates } from '../../domain/duplicates.js';
+import { etaMinutes as estimateEta, type EtaOptions } from '../../domain/eta.js';
+import { TRANSITIONS, checkStatusChange } from '../../domain/stateMachine.js';
 import { AppError, notFound } from '../../errors.js';
-import type { Booking, BookingDetail, PaginatedResponse } from '../../types/api.js';
+import type {
+  AssignResponse,
+  Assignment,
+  Booking,
+  BookingDetail,
+  PaginatedResponse,
+} from '../../types/api.js';
+import type { BookingStatus } from '../../types/enums.js';
+import {
+  lockAvailableAmbulances,
+  markAmbulanceBusy,
+  releaseAmbulance,
+} from '../ambulances/ambulances.repository.js';
 import { hospitalExists } from '../hospitals/hospitals.repository.js';
 import {
   findActiveBookingsByPhone,
@@ -11,6 +26,10 @@ import {
   insertBooking,
   insertHistory,
   listBookings as listBookingRows,
+  lockBooking,
+  markBookingAssigned,
+  setBookingStatus,
+  type LockedBooking,
 } from './bookings.repository.js';
 import type { CreateBookingInput, ListBookingsQuery } from './bookings.schemas.js';
 
@@ -84,4 +103,136 @@ export async function listBookings(
     data: rows,
     pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
   };
+}
+
+const ONE_ACTIVE_BOOKING_INDEX = 'uq_one_active_booking_per_ambulance';
+
+/** Postgres unique_violation on the "one active booking per ambulance" index. */
+function isDoubleAssignment(err: unknown): boolean {
+  const e = err as { code?: unknown; constraint?: unknown } | null;
+  return e?.code === '23505' && e.constraint === ONE_ACTIVE_BOOKING_INDEX;
+}
+
+async function lockBookingOrThrow(client: PoolClient, id: string): Promise<LockedBooking> {
+  const booking = await lockBooking(client, id);
+  if (!booking) throw notFound('BOOKING_NOT_FOUND', `Booking ${id} does not exist.`);
+  return booking;
+}
+
+/**
+ * POST /bookings/:id/assign (scoping doc 6.3). One short transaction:
+ *   1. lock the booking (R1: two dispatchers, same booking; R3: vs cancel)
+ *   2. it must still be `requested`
+ *   3. lock all available ambulances in id order (R2: same nearest ambulance)
+ *   4. pick one with the pure selectAmbulance(); mark it busy; update the
+ *      booking with ambulance, distance and ETA; write the history row
+ * The partial unique index is the last line of defence (R4).
+ */
+export async function assignBooking(
+  pool: Pool,
+  id: string,
+  eta: EtaOptions,
+): Promise<AssignResponse> {
+  let assignment: Assignment;
+  try {
+    assignment = await withTransaction(pool, async (client) => {
+      const booking = await lockBookingOrThrow(client, id);
+      if (booking.status !== 'requested') {
+        throw new AppError(
+          409,
+          'INVALID_TRANSITION',
+          `Cannot assign: booking is '${booking.status}'. Only 'requested' bookings can be assigned.`,
+          { from: booking.status, to: 'assigned', allowedNext: TRANSITIONS[booking.status] },
+        );
+      }
+
+      const candidates = await lockAvailableAmbulances(client);
+      const selection = selectAmbulance(booking, candidates);
+      if (!selection) {
+        throw new AppError(
+          409,
+          'NO_AMBULANCE_AVAILABLE',
+          'No ambulances available. The booking stays requested; try again shortly.',
+        );
+      }
+
+      const distanceKm = Math.round(selection.distanceKm * 100) / 100;
+      const etaMinutes = estimateEta(selection.distanceKm, eta);
+      const ambulanceId = selection.ambulance.id;
+
+      await markAmbulanceBusy(client, ambulanceId);
+      await markBookingAssigned(client, { bookingId: id, ambulanceId, distanceKm, etaMinutes });
+      await insertHistory(client, {
+        bookingId: id,
+        fromStatus: 'requested',
+        toStatus: 'assigned',
+        ambulanceId,
+      });
+
+      return {
+        ambulance: {
+          id: ambulanceId,
+          vehicleNumber: selection.ambulance.vehicleNumber,
+          type: selection.ambulance.type,
+        },
+        distanceKm,
+        etaMinutes,
+        selectionReason: selection.selectionReason,
+      };
+    });
+  } catch (err) {
+    if (isDoubleAssignment(err)) {
+      throw new AppError(
+        409,
+        'AMBULANCE_ALREADY_ASSIGNED',
+        'That ambulance was just assigned to another booking. Try again.',
+      );
+    }
+    throw err;
+  }
+
+  // M6: publish booking.assigned here, after the commit.
+  return { ...(await getBooking(pool, id)), assignment };
+}
+
+/**
+ * PATCH /bookings/:id/status. Locks the booking, checks the move against the
+ * state machine, and in the same transaction frees the ambulance on
+ * completed / cancelled (moving it to the hospital on completion).
+ */
+export async function changeBookingStatus(
+  pool: Pool,
+  id: string,
+  change: { status: BookingStatus; reason: string | null },
+): Promise<BookingDetail> {
+  await withTransaction(pool, async (client) => {
+    const booking = await lockBookingOrThrow(client, id);
+    const check = checkStatusChange(booking.status, change.status);
+    if (!check.ok) {
+      throw new AppError(409, check.code, check.message, {
+        from: booking.status,
+        to: change.status,
+        allowedNext: check.allowedNext,
+      });
+    }
+
+    await setBookingStatus(client, id, booking.status, change.status);
+    if (check.freesAmbulance && booking.ambulanceId) {
+      await releaseAmbulance(
+        client,
+        booking.ambulanceId,
+        change.status === 'completed' ? booking.hospitalId : null,
+      );
+    }
+    await insertHistory(client, {
+      bookingId: id,
+      fromStatus: booking.status,
+      toStatus: change.status,
+      ambulanceId: booking.ambulanceId,
+      reason: change.reason,
+    });
+  });
+
+  // M6: publish booking.completed here (after the commit) when check.publishesCompleted.
+  return getBooking(pool, id);
 }
