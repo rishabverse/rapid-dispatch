@@ -7,6 +7,7 @@ const EnvSchema = z.object({
   WEB_ORIGIN: z.string().min(1).default('http://localhost:5173'),
   ETA_AVG_SPEED_KMH: z.coerce.number().positive().default(25),
   ETA_ROAD_FACTOR: z.coerce.number().positive().default(1.4),
+  AUTO_DISPATCH_INTERVAL_MS: z.coerce.number().int().min(0).default(15_000),
 });
 
 const QueueEnvSchema = z
@@ -37,6 +38,8 @@ export interface Config {
   /** Allowed CORS origin(s); comma-separated in WEB_ORIGIN. */
   webOrigins: string[];
   eta: { avgSpeedKmh: number; roadFactor: number };
+  /** Auto-dispatch sweep period in ms; 0 turns auto-dispatch off. */
+  autoDispatchIntervalMs: number;
   queue: QueueConfig;
 }
 
@@ -75,6 +78,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: e.PORT,
     webOrigins: e.WEB_ORIGIN.split(',').map((o) => o.trim()),
     eta: { avgSpeedKmh: e.ETA_AVG_SPEED_KMH, roadFactor: e.ETA_ROAD_FACTOR },
+    autoDispatchIntervalMs: e.AUTO_DISPATCH_INTERVAL_MS,
     queue: loadQueueConfig(env),
   };
 }

@@ -14,6 +14,25 @@ async function create(overrides: Parameters<typeof bookingBody>[1] = {}): Promis
 
 describe('POST /bookings', () => {
   // T-20
+  it('names the pickup area and keeps the address or landmark, trimmed', async () => {
+    const res = await ctx.api.post('/bookings').send(
+      bookingBody(hospitalId(), {
+        pickup: { latitude: 17.4933, longitude: 78.3915 },
+        pickupAddress: '  Opp. JNTU gate 2 ',
+      }),
+    );
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ pickupArea: 'Kukatpally', pickupAddress: 'Opp. JNTU gate 2' });
+
+    const listed = (await ctx.api.get('/bookings')).body.data[0];
+    expect(listed).toMatchObject({ pickupArea: 'Kukatpally', pickupAddress: 'Opp. JNTU gate 2' });
+
+    const blank = await ctx.api
+      .post('/bookings')
+      .send(bookingBody(hospitalId(), { pickupAddress: '   ' }));
+    expect(blank.body.pickupAddress).toBeNull();
+  });
+
   it('creates a requested booking with one history row', async () => {
     const res = await ctx.api.post('/bookings').send(
       bookingBody(hospitalId(), {
@@ -84,6 +103,7 @@ describe('POST /bookings', () => {
     ['unknown priority', { priority: 'high' }, 'priority', 'one of critical, urgent, normal'],
     ['malformed hospitalId', { hospitalId: 'abc' }, 'hospitalId', 'valid UUID'],
     ['notes too long', { notes: 'x'.repeat(501) }, 'notes', 'at most 500'],
+    ['address too long', { pickupAddress: 'x'.repeat(201) }, 'pickupAddress', 'at most 200'],
     ['unknown key', { foo: 1 }, 'foo', 'Unrecognized key: foo'],
   ])('rejects %s with a field error', async (_case, overrides, field, message) => {
     const res = await ctx.api.post('/bookings').send(bookingBody(hospitalId(), overrides));

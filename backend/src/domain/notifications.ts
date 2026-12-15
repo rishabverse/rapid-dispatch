@@ -2,14 +2,19 @@ import type { Booking, PatientNotification, StatusHistoryEntry } from '../types/
 import type { AmbulanceType, BookingPriority } from '../types/enums.js';
 
 /**
- * Patient SMS (scoping doc 8). Only an assignment and a completed trip text
- * the patient (Q7: a cancellation does not). Nothing here is stored: the
+ * Patient SMS (scoping doc 8). The patient is texted when no ambulance is
+ * free yet (once), when one is assigned and when the trip completes (Q7: a
+ * cancellation does not). Nothing here is stored: the
  * worker builds the text from the event it receives, and GET /bookings/:id
  * rebuilds the same events from the status history, so both go through one
  * template and always agree.
  */
 
-export const NOTIFICATION_EVENT_TYPES = ['booking.assigned', 'booking.completed'] as const;
+export const NOTIFICATION_EVENT_TYPES = [
+  'booking.waiting',
+  'booking.assigned',
+  'booking.completed',
+] as const;
 export type NotificationEventType = (typeof NOTIFICATION_EVENT_TYPES)[number];
 
 /** The message on the queue (scoping doc 8.1), version 1. */
@@ -64,8 +69,8 @@ export function bookingEvent(
   };
 }
 
-/** The status change that triggers each event. */
-const TRIGGER: Record<NotificationEventType, StatusHistoryEntry['toStatus']> = {
+/** The status change that triggers each history-based event. */
+const TRIGGER: Partial<Record<NotificationEventType, StatusHistoryEntry['toStatus']>> = {
   'booking.assigned': 'assigned',
   'booking.completed': 'completed',
 };
@@ -80,12 +85,21 @@ export function notificationsFor(
   booking: Booking,
   history: readonly StatusHistoryEntry[],
 ): PatientNotification[] {
-  return history.flatMap((entry) => {
-    const type = NOTIFICATION_EVENT_TYPES.find((t) => TRIGGER[t] === entry.toStatus);
-    if (!type) return [];
-    const event = bookingEvent(type, booking, entry.changedAt);
-    return [{ event: type, at: entry.changedAt, to: booking.phone, text: smsText(event) }];
+  const sms = (type: NotificationEventType, at: string): PatientNotification => ({
+    event: type,
+    at,
+    to: booking.phone,
+    text: smsText(bookingEvent(type, booking, at)),
   });
+  const fromHistory = history.flatMap((entry) => {
+    const type = NOTIFICATION_EVENT_TYPES.find((t) => TRIGGER[t] === entry.toStatus);
+    return type ? [sms(type, entry.changedAt)] : [];
+  });
+  // The waiting SMS is not a status change: it comes from no_ambulance_since.
+  const waiting = booking.noAmbulanceSince
+    ? [sms('booking.waiting', booking.noAmbulanceSince)]
+    : [];
+  return [...waiting, ...fromHistory].sort((a, b) => a.at.localeCompare(b.at));
 }
 
 /** "Ravi" from "Ravi Kumar": an SMS greets by first name. */
@@ -98,6 +112,12 @@ export function smsText(event: DomainEvent): string {
   const p = event.payload;
   const name = firstName(p.patientName);
   switch (event.type) {
+    case 'booking.waiting':
+      return (
+        `RapidDispatch: Hi ${name}, we have your request. All ambulances are busy right now; ` +
+        'the nearest one will be sent to you as soon as it is free. ' +
+        'In a life-threatening emergency also call 108.'
+      );
     case 'booking.assigned': {
       const unit = p.ambulance
         ? `ambulance ${p.ambulance.vehicleNumber} (${p.ambulance.type})`

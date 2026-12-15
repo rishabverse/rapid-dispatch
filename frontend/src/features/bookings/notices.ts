@@ -26,7 +26,9 @@ export function errorNotice(error: unknown, booking?: Pick<Booking, 'patientName
       return {
         kind: 'error',
         title: 'No ambulance available',
-        text: `Every ambulance is on a trip. ${who} stays in Requested; try again when one completes.`,
+        text:
+          `Every ambulance is on a trip. ${who} is waiting in Requested and will be ` +
+          'auto-assigned as soon as one is free; the patient has been told by SMS.',
       };
     case 'AMBULANCE_ALREADY_ASSIGNED':
     case 'INVALID_TRANSITION': {

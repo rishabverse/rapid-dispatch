@@ -1,4 +1,5 @@
 import type { Queryable } from '../../db/transaction.js';
+import { nearestArea } from '../../domain/areas.js';
 import type { CallerActiveBooking } from '../../domain/duplicates.js';
 import type { Booking, StatusHistoryEntry } from '../../types/api.js';
 import type { AmbulanceType, BookingPriority, BookingStatus } from '../../types/enums.js';
@@ -10,11 +11,13 @@ interface BookingRow {
   phone: string;
   pickup_latitude: number;
   pickup_longitude: number;
+  pickup_address: string | null;
   priority: BookingPriority;
   status: BookingStatus;
   distance_km: string | null; // numeric comes back from pg as a string
   eta_minutes: number | null;
   notes: string | null;
+  no_ambulance_since: Date | null;
   created_at: Date;
   updated_at: Date;
   hospital_id: string;
@@ -25,9 +28,9 @@ interface BookingRow {
 }
 
 const BOOKING_SELECT = `
-  SELECT b.id, b.patient_name, b.phone, b.pickup_latitude, b.pickup_longitude,
+  SELECT b.id, b.patient_name, b.phone, b.pickup_latitude, b.pickup_longitude, b.pickup_address,
          b.priority, b.status, b.distance_km, b.eta_minutes, b.notes,
-         b.created_at, b.updated_at,
+         b.no_ambulance_since, b.created_at, b.updated_at,
          h.id AS hospital_id, h.name AS hospital_name,
          a.id AS ambulance_id, a.vehicle_number AS ambulance_vehicle_number,
          a.type AS ambulance_type
@@ -42,6 +45,8 @@ function toBooking(r: BookingRow): Booking {
     patientName: r.patient_name,
     phone: r.phone,
     pickup: { latitude: r.pickup_latitude, longitude: r.pickup_longitude },
+    pickupAddress: r.pickup_address,
+    pickupArea: nearestArea({ latitude: r.pickup_latitude, longitude: r.pickup_longitude }),
     priority: r.priority,
     status: r.status,
     hospital: { id: r.hospital_id, name: r.hospital_name },
@@ -52,22 +57,61 @@ function toBooking(r: BookingRow): Booking {
     distanceKm: r.distance_km === null ? null : Number(r.distance_km),
     etaMinutes: r.eta_minutes,
     notes: r.notes,
+    noAmbulanceSince: r.no_ambulance_since?.toISOString() ?? null,
     createdAt: r.created_at.toISOString(),
     updatedAt: r.updated_at.toISOString(),
   };
 }
 
+/**
+ * Records the first time an assign found no free ambulance. Only the first
+ * attempt counts (guarded by IS NULL), and only while the booking is still
+ * waiting. Returns whether this call set it.
+ */
+export async function markNoAmbulance(db: Queryable, id: string): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `UPDATE bookings
+        SET no_ambulance_since = now(), updated_at = now()
+      WHERE id = $1 AND status = 'requested' AND no_ambulance_since IS NULL`,
+    [id],
+  );
+  return rowCount === 1;
+}
+
+/**
+ * Waiting bookings in dispatch order: critical first, then oldest. A booking
+ * younger than `graceSeconds` is left to whoever created it (the form assigns
+ * right away) unless an assign has already found no ambulance for it.
+ */
+export async function findWaitingBookingIds(
+  db: Queryable,
+  { limit, graceSeconds }: { limit: number; graceSeconds: number },
+): Promise<string[]> {
+  const { rows } = await db.query<{ id: string }>(
+    `SELECT id FROM bookings
+      WHERE status = 'requested'
+        AND (no_ambulance_since IS NOT NULL
+             OR created_at < now() - make_interval(secs => $2))
+      ORDER BY priority, created_at, id
+      LIMIT $1`,
+    [limit, graceSeconds],
+  );
+  return rows.map((r) => r.id);
+}
+
 export async function insertBooking(db: Queryable, input: CreateBookingInput): Promise<string> {
   const { rows } = await db.query<{ id: string }>(
     `INSERT INTO bookings
-       (patient_name, phone, pickup_latitude, pickup_longitude, hospital_id, priority, notes)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+       (patient_name, phone, pickup_latitude, pickup_longitude, pickup_address,
+        hospital_id, priority, notes)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      RETURNING id`,
     [
       input.patientName,
       input.phone,
       input.pickup.latitude,
       input.pickup.longitude,
+      input.pickupAddress,
       input.hospitalId,
       input.priority,
       input.notes,

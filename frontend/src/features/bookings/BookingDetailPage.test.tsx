@@ -122,6 +122,40 @@ describe('BookingDetailPage', () => {
     expect(screen.queryByRole('button', { name: /cancel/i })).not.toBeInTheDocument();
   });
 
+  it('says a waiting booking will be auto-assigned, and shows the waiting SMS', async () => {
+    const booking = detailOf(
+      makeBooking({ patientName: 'Ravi Kumar', noAmbulanceSince: '2026-12-15T04:33:01.000Z' }),
+      [
+        {
+          fromStatus: null,
+          toStatus: 'requested',
+          ambulanceId: null,
+          reason: null,
+          changedAt: '2026-12-15T04:33:00.000Z',
+        },
+      ],
+    );
+    booking.notifications = [
+      {
+        event: 'booking.waiting',
+        at: '2026-12-15T04:33:01.000Z',
+        to: booking.phone,
+        text: 'RapidDispatch: Hi Ravi, we have your request.',
+      },
+    ];
+    mockApi(on('GET', `/bookings/${booking.id}`, () => ({ body: booking })));
+    renderAt(booking.id);
+
+    await screen.findByRole('heading', { name: 'Ravi Kumar' });
+    expect(
+      screen.getByText('No ambulance free since 10:03:01 · auto-assigns when one frees up.'),
+    ).toBeInTheDocument();
+    const sms = screen.getByRole('region', { name: 'Patient SMS' });
+    expect(within(sms).getByRole('listitem')).toHaveTextContent(
+      'Waiting for ambulance10:03:01RapidDispatch: Hi Ravi, we have your request.',
+    );
+  });
+
   it('says so when the booking does not exist', async () => {
     mockApi(
       on('GET', '/bookings/nope', () => ({

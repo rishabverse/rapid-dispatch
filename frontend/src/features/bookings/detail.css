@@ -269,3 +269,8 @@
   font-size: 12px;
   color: var(--muted);
 }
+
+.facts__muted {
+  font-size: 12px;
+  color: var(--muted);
+}

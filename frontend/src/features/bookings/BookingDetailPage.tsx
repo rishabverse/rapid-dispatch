@@ -108,7 +108,9 @@ export function BookingDetailPage() {
                   </dd>
                   <dt>Pickup</dt>
                   <dd>
-                    <span className="mono">{formatCoords(b.pickup)}</span> ·{' '}
+                    {b.pickupAddress && <div>{b.pickupAddress}</div>}
+                    <div>Near {b.pickupArea}</div>
+                    <span className="mono facts__muted">{formatCoords(b.pickup)}</span> ·{' '}
                     <a
                       href={`https://maps.google.com/?q=${b.pickup.latitude},${b.pickup.longitude}`}
                       target="_blank"
@@ -178,7 +180,11 @@ function AmbulancePanel({ booking: b }: { booking: BookingDetail }) {
         </>
       ) : (
         <p className="panel__empty">
-          {b.status === 'cancelled' ? 'None: cancelled before assignment.' : 'Not assigned yet.'}
+          {b.status === 'cancelled'
+            ? 'None: cancelled before assignment.'
+            : b.noAmbulanceSince
+              ? `No ambulance free since ${formatTime(b.noAmbulanceSince)} · auto-assigns when one frees up.`
+              : 'Not assigned yet.'}
         </p>
       )}
     </section>
@@ -186,6 +192,7 @@ function AmbulancePanel({ booking: b }: { booking: BookingDetail }) {
 }
 
 const SMS_LABEL: Record<PatientNotification['event'], string> = {
+  'booking.waiting': 'Waiting for ambulance',
   'booking.assigned': 'Ambulance assigned',
   'booking.completed': 'Trip completed',
 };

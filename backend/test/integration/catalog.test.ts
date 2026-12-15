@@ -22,6 +22,7 @@ describe('GET /ambulances', () => {
       type: 'ALS',
       baseArea: 'Gachibowli',
       location: { latitude: 17.4401, longitude: 78.3489 },
+      locationArea: 'Gachibowli',
     });
   });
 

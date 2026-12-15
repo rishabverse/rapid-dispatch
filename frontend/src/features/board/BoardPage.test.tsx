@@ -61,9 +61,10 @@ describe('BoardPage', () => {
     expect(within(kpis).getByText('Critical, waiting for ambulance').nextSibling).toHaveTextContent(
       '1',
     );
-    expect(within(kpis).getByText('Ambulances available').nextSibling).toHaveTextContent(
-      '2 / 3 · 1 ALS',
-    );
+    const fleetKpi = within(kpis).getByText('Ambulances free').parentElement!;
+    expect(fleetKpi).toHaveTextContent('2 of 3 free');
+    expect(fleetKpi).toHaveTextContent('ALS 1 free · BLS 1 free · Fleet');
+    expect(within(fleetKpi).getByText('2')).not.toHaveClass('kpi__value--alert');
     const avg = await within(kpis).findByText('10.3 min');
     expect(avg.nextSibling).toHaveTextContent('8 of 12 reached pickup · Daily summary');
     expect(within(kpis).getByRole('link', { name: 'Daily summary' })).toHaveAttribute(
@@ -100,6 +101,62 @@ describe('BoardPage', () => {
     expect(screen.getByRole('button', { name: 'Critical' })).toHaveAttribute(
       'aria-pressed',
       'true',
+    );
+  });
+
+  it('flags a request waiting past its target and says it will be auto-assigned', async () => {
+    const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+    const late = makeBooking({
+      patientName: 'Ravi Kumar',
+      pickupAddress: 'Opp. JNTU gate 2',
+      priority: 'critical',
+      createdAt: minutesAgo(7),
+      noAmbulanceSince: minutesAgo(7),
+    });
+    const inTime = makeBooking({ patientName: 'Asha Rao', createdAt: minutesAgo(3) }); // normal: 10
+    mockApi(
+      on('GET', '/bookings', () => ({ body: page([late, inTime]) })),
+      on('GET', '/ambulances', () => ({ body: { data: fleet } })),
+      summaryHandler(),
+    );
+    renderWithProviders(<BoardPage />);
+
+    const card = await screen.findByRole('article', { name: 'Ravi Kumar, critical' });
+    expect(card).toHaveTextContent('Pickup: Near Kukatpally · Opp. JNTU gate 2');
+    expect(card).not.toHaveTextContent('17.49');
+    expect(card).toHaveClass('card--overdue');
+    expect(card).toHaveTextContent('Waiting 7 min · over 2 min target');
+    expect(card).toHaveTextContent('No ambulance free · auto-assigns when one frees up');
+
+    const ok = screen.getByRole('article', { name: 'Asha Rao, normal' });
+    expect(ok).not.toHaveClass('card--overdue');
+    expect(ok).not.toHaveTextContent(/target|auto-assigns/);
+
+    const kpis = screen.getByRole('region', { name: 'Summary' });
+    const overdueKpi = within(kpis).getByText('Over target wait').parentElement!;
+    expect(overdueKpi).toHaveTextContent(
+      'Over target wait1Requests still without an ambulance after 2 min (critical), 5 min (urgent) or 10 min (normal)',
+    );
+
+    const details = within(card).getByRole('link', { name: 'Details for Ravi Kumar' });
+    expect(details).toHaveTextContent('Details');
+    expect(details).toHaveAttribute('href', `/bookings/${late.id}`);
+  });
+
+  it('turns the fleet number red and explains it when every ambulance is out', async () => {
+    const out = fleet.map((a) => ({ ...a, status: 'busy' as const }));
+    mockApi(
+      on('GET', '/bookings', () => ({ body: page([]) })),
+      on('GET', '/ambulances', () => ({ body: { data: out } })),
+      summaryHandler(),
+    );
+    renderWithProviders(<BoardPage />);
+    const kpis = await screen.findByRole('region', { name: 'Summary' });
+    const fleetKpi = (await within(kpis).findByText(/of 3 free/)).parentElement!;
+    expect(fleetKpi).toHaveClass('kpi__value--alert');
+    expect(fleetKpi).toHaveTextContent('0 of 3 free');
+    expect(fleetKpi.nextSibling).toHaveTextContent(
+      'All 3 on trips · waiting bookings auto-assign when one frees up',
     );
   });
 

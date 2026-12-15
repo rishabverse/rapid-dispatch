@@ -57,6 +57,12 @@ export const CreateBookingBody = z.strictObject(
       .max(100, nameLength),
     phone,
     pickup,
+    pickupAddress: z
+      .string(typeError('pickupAddress', 'a string'))
+      .trim()
+      .max(200, 'pickupAddress must be at most 200 characters')
+      .nullish()
+      .transform((v) => v || null), // "" and null both mean "none given"
     hospitalId: z.uuid({
       error: (issue) =>
         issue.input === undefined ? 'hospitalId is required' : 'hospitalId must be a valid UUID',

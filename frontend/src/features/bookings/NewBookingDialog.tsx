@@ -6,7 +6,8 @@ import { ApiError } from '../../api/client';
 import { queryKeys } from '../../api/queryKeys';
 import { Dialog } from '../../components/Dialog';
 import type { Notice } from '../../components/Notice';
-import { AREAS, randomPickup } from '../../lib/hyderabad';
+import { formatPhone } from '../../lib/format';
+import { AREAS } from '../../lib/hyderabad';
 import { PRIORITY_LABEL } from '../../lib/status';
 import type { CreateBookingRequest } from '../../types/api';
 import { BOOKING_PRIORITIES, type BookingPriority } from '../../types/enums';
@@ -16,67 +17,89 @@ import { assignedNotice, errorNotice } from './notices';
 
 interface Form {
   patientName: string;
+  /** 10 digits; +91 is fixed in the UI. */
   phone: string;
-  latitude: string;
-  longitude: string;
+  /** A name from AREAS; its centre becomes the pickup coordinates. */
+  area: string;
+  pickupAddress: string;
   hospitalId: string;
   priority: BookingPriority | '';
   notes: string;
-  assignNow: boolean;
 }
 
 const EMPTY: Form = {
   patientName: '',
   phone: '',
-  latitude: '',
-  longitude: '',
+  area: '',
+  pickupAddress: '',
   hospitalId: '',
   priority: '',
   notes: '',
-  assignNow: true,
 };
 
 /** Field-error keys as the API sends them (dotted paths) -> the field that shows them. */
-type FieldKey = 'patientName' | 'phone' | 'pickup' | 'hospitalId' | 'priority' | 'notes';
+type FieldKey =
+  'patientName' | 'phone' | 'pickup' | 'pickupAddress' | 'hospitalId' | 'priority' | 'notes';
 
 function fieldOf(apiKey: string): FieldKey | null {
-  if (apiKey.startsWith('pickup')) return 'pickup';
-  const known: FieldKey[] = ['patientName', 'phone', 'hospitalId', 'priority', 'notes'];
-  return (known as string[]).includes(apiKey) ? (apiKey as FieldKey) : null;
+  const known: FieldKey[] = [
+    'patientName',
+    'phone',
+    'pickupAddress',
+    'hospitalId',
+    'priority',
+    'notes',
+  ];
+  if (known.includes(apiKey as FieldKey)) return apiKey as FieldKey;
+  // pickup, pickup.latitude, pickup.longitude
+  return apiKey.startsWith('pickup') ? 'pickup' : null;
 }
 
 /**
- * Same rule as the API (backend bookings.schemas.ts): an Indian mobile, 10
- * digits starting 6-9, optional +91 or 0 prefix; spaces and hyphens ignored.
+ * The 10 digits after +91, same rule as the API (backend bookings.schemas.ts):
+ * an Indian mobile starts with 6, 7, 8 or 9.
  */
-const INDIAN_MOBILE = /^(?:\+91|0)?[6-9]\d{9}$/;
+const MOBILE_DIGITS = /^[6-9]\d{9}$/;
+
+/**
+ * The 10-digit number out of anything pasted: "+91 98480-22211",
+ * "09848022211" or "98480 22211" all give "9848022211".
+ */
+function mobileDigits(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) return digits.slice(1);
+  return digits.slice(0, 10);
+}
 const NOTES_MAX = 500;
+const ADDRESS_MAX = 200;
 
 /** Quick checks before sending; the API stays the judge of everything else. */
 function checkLocally(form: Form): Partial<Record<FieldKey, string>> {
   const errors: Partial<Record<FieldKey, string>> = {};
   if (!form.patientName.trim()) errors.patientName = 'patientName is required';
-  if (!form.phone.trim()) errors.phone = 'phone is required';
-  else if (!INDIAN_MOBILE.test(form.phone.replace(/[\s-]/g, ''))) {
+  if (!form.phone) errors.phone = 'phone is required';
+  else if (!MOBILE_DIGITS.test(form.phone)) {
     errors.phone = 'phone must be a valid 10-digit Indian mobile number';
   }
-  const lat = Number(form.latitude);
-  const lng = Number(form.longitude);
-  if (form.latitude.trim() === '' || form.longitude.trim() === '') {
-    errors.pickup = 'pickup latitude and longitude are required';
-  } else if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-    errors.pickup = 'pickup latitude and longitude must be numbers';
-  }
+  if (!AREAS.some((a) => a.name === form.area)) errors.pickup = 'Choose a pickup area';
   if (!form.hospitalId) errors.hospitalId = 'hospitalId is required';
   if (!form.priority) errors.priority = 'priority is required';
   return errors;
 }
 
+/** The chosen area's centre (checkLocally has made sure it exists). */
+function pickupOf(areaName: string): CreateBookingRequest['pickup'] {
+  const area = AREAS.find((a) => a.name === areaName)!;
+  return { latitude: area.latitude, longitude: area.longitude };
+}
+
 function toRequest(form: Form, confirmNewIncident: boolean): CreateBookingRequest {
   return {
     patientName: form.patientName.trim(),
-    phone: form.phone.trim(),
-    pickup: { latitude: Number(form.latitude), longitude: Number(form.longitude) },
+    phone: `+91${form.phone}`,
+    pickup: pickupOf(form.area),
+    ...(form.pickupAddress.trim() && { pickupAddress: form.pickupAddress.trim() }),
     hospitalId: form.hospitalId,
     priority: form.priority as BookingPriority,
     ...(form.notes.trim() && { notes: form.notes.trim() }),
@@ -105,7 +128,6 @@ export function NewBookingDialog({
     queryFn: ({ signal }) => listHospitals(signal),
     staleTime: Infinity,
   });
-  const pickupErrorId = useId();
   const create = useCreateBooking();
   const assign = useAssignBooking();
   const busy = create.isPending || assign.isPending;
@@ -120,15 +142,7 @@ export function NewBookingDialog({
     create.mutate(toRequest(form, confirmNewIncident), {
       onSuccess: (booking) => {
         setDuplicates(null);
-        if (!form.assignNow) {
-          onNotice({
-            kind: 'ok',
-            title: 'Booking created',
-            text: `${booking.patientName} is waiting in Requested.`,
-          });
-          onClose();
-          return;
-        }
+        // Always try to assign at once; if nothing is free, auto-dispatch takes over.
         assign.mutate(booking.id, {
           onSuccess: (result) => onNotice(assignedNotice(result)),
           onError: (error) => onNotice(errorNotice(error, booking)),
@@ -183,7 +197,7 @@ export function NewBookingDialog({
   if (duplicates) {
     return (
       <DuplicateDialog
-        phone={form.phone.trim()}
+        phone={formatPhone(`+91${form.phone}`)}
         duplicates={duplicates}
         busy={busy}
         onBack={() => setDuplicates(null)}
@@ -233,87 +247,67 @@ export function NewBookingDialog({
           <Field
             label="Phone"
             error={errors.phone}
-            help="10-digit mobile starting with 6, 7, 8 or 9. +91 or 0 in front, spaces and hyphens are fine."
+            help="10-digit mobile number starting with 6, 7, 8 or 9"
           >
             {(a11y) => (
-              <input
-                {...a11y}
-                type="tel"
-                value={form.phone}
-                onChange={(e) => set('phone', e.target.value, 'phone')}
-                placeholder="+91 98480 22211"
-                autoComplete="off"
-              />
+              <div className="phone">
+                <span className="phone__prefix" aria-hidden="true">
+                  +91
+                </span>
+                <input
+                  {...a11y}
+                  type="tel"
+                  inputMode="numeric"
+                  value={form.phone}
+                  onChange={(e) =>
+                    set('phone', e.target.value.replace(/\D/g, '').slice(0, 10), 'phone')
+                  }
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    set('phone', mobileDigits(e.clipboardData.getData('text')), 'phone');
+                  }}
+                  placeholder="98480 22211"
+                  autoComplete="off"
+                />
+              </div>
             )}
           </Field>
         </div>
 
-        <fieldset className="form__group">
-          <legend className="field__label">Pickup location</legend>
-          <div className="form__row">
-            <label className="field">
-              <span className="field__sub">Area shortcut (fills lat/long)</span>
-              <select
-                value=""
-                onChange={(e) => {
-                  const area = AREAS.find((a) => a.name === e.target.value);
-                  if (!area) return;
-                  set('latitude', String(area.latitude));
-                  set('longitude', String(area.longitude), 'pickup');
-                }}
-              >
-                <option value="">Choose an area…</option>
-                {AREAS.map((a) => (
-                  <option key={a.name} value={a.name}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              className="btn btn--dashed"
-              onClick={() => {
-                const p = randomPickup();
-                set('latitude', String(p.latitude));
-                set('longitude', String(p.longitude), 'pickup');
-              }}
+        <Field label="Pickup area" error={errors.pickup}>
+          {(a11y) => (
+            <select
+              {...a11y}
+              value={form.area}
+              onChange={(e) => set('area', e.target.value, 'pickup')}
             >
-              Random Hyderabad location
-            </button>
-          </div>
-          <div className="form__row">
-            <label className="field">
-              <span className="field__sub">Latitude</span>
-              <input
-                className="mono-input"
-                inputMode="decimal"
-                value={form.latitude}
-                onChange={(e) => set('latitude', e.target.value, 'pickup')}
-                aria-invalid={Boolean(errors.pickup)}
-                aria-describedby={errors.pickup ? pickupErrorId : undefined}
-                placeholder="17.4401"
-              />
-            </label>
-            <label className="field">
-              <span className="field__sub">Longitude</span>
-              <input
-                className="mono-input"
-                inputMode="decimal"
-                value={form.longitude}
-                onChange={(e) => set('longitude', e.target.value, 'pickup')}
-                aria-invalid={Boolean(errors.pickup)}
-                aria-describedby={errors.pickup ? pickupErrorId : undefined}
-                placeholder="78.3489"
-              />
-            </label>
-          </div>
-          {errors.pickup && (
-            <span id={pickupErrorId} className="field__error">
-              {errors.pickup}
-            </span>
+              <option value="">Choose an area…</option>
+              {AREAS.map((a) => (
+                <option key={a.name} value={a.name}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
           )}
-        </fieldset>
+        </Field>
+
+        <Field
+          label="Pickup address or landmark"
+          hint="optional"
+          error={errors.pickupAddress}
+          help={`Shown on the board next to the area · ${form.pickupAddress.length} / ${ADDRESS_MAX}`}
+        >
+          {(a11y) => (
+            <input
+              {...a11y}
+              value={form.pickupAddress}
+              maxLength={ADDRESS_MAX}
+              onChange={(e) => set('pickupAddress', e.target.value, 'pickupAddress')}
+              placeholder="Opp. JNTU gate 2, 3rd floor"
+              autoComplete="off"
+            />
+          )}
+        </Field>
 
         <Field label="Destination hospital" error={errors.hospitalId}>
           {(a11y) => (
@@ -386,15 +380,6 @@ export function NewBookingDialog({
             />
           )}
         </Field>
-
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={form.assignNow}
-            onChange={(e) => set('assignNow', e.target.checked)}
-          />
-          Assign nearest ambulance right after creating
-        </label>
       </form>
     </Dialog>
   );

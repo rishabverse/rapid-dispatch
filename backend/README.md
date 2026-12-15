@@ -109,9 +109,28 @@ to_hospital -> completed`; cancel before `to_hospital`. The body names the targe
 The fleet is small, so locking every available unit is cheap. At thousands of units, the next
 step is ranking candidates in SQL and locking only the top few.
 
+## Auto-dispatch and long waits
+
+A booking no longer sits in `requested` until someone clicks Assign again:
+
+- **No ambulance free.** The assign still answers `409 NO_AMBULANCE_AVAILABLE`, but the first
+  time it also records `noAmbulanceSince` and texts the patient once that they are waiting
+  (call 108 if it is life-threatening). Retries send nothing more.
+- **Auto-dispatch.** When a trip completes or is cancelled, the dispatcher runs at once and gives
+  free units to waiting bookings, critical first, then oldest, through the normal assign (same
+  locks, ALS/BLS rules, history and SMS). A sweep every `AUTO_DISPATCH_INTERVAL_MS` (15 s;
+  `0` = off) catches the rest, e.g. bookings created through the API without an assign. A new
+  booking is left to its creator for 10 s, so the form's own assign never races it.
+- **Safe to overlap.** Correctness comes from the assign's row locks; a Postgres advisory lock
+  only keeps several API processes from sweeping at the same moment.
+- **Long waits escalate, never cancel.** Each priority has a target wait (`WAIT_TARGET_MINUTES`:
+  critical 2 min, urgent 5, normal 10). The board flags bookings past it; nothing is cancelled
+  automatically.
+
 ## Patient SMS (events)
 
-An assignment and a completed trip each text the patient; a cancellation does not. "Sending" is
+The patient is texted once when no ambulance is free yet, when one is assigned, and when the
+trip completes; a cancellation sends nothing. "Sending" is
 a log line in the worker, with the phone masked:
 
 ```
@@ -205,7 +224,11 @@ The setup refuses any database whose name does not end in `_test`.
   requests -> exactly one created (the test forces the race and fails without the lock).
 - **Catalog and HTTP**: ambulance and hospital lists and filters, health, 404 route, 413, 415,
   CORS, and a generic 500 that leaks nothing.
-- **Events**: assign and complete publish exactly one event each, with the right payload and
-  time; cancel and refused actions publish nothing; a queue outage still answers 200.
+- **Auto-dispatch**: a unit freed by a completed or cancelled trip goes to the most urgent
+  waiting booking; nothing free changes nothing; overlapping passes never double-assign; the
+  grace period for new bookings.
+- **Events**: one waiting SMS however many assigns fail; assign and complete publish exactly one
+  event each, with the right payload and time; cancel and refused actions publish nothing; a queue
+  outage still answers 200.
 - **SQS** (LocalStack, skipped if it is down): on a throwaway queue, publish -> consume -> SMS
   logged once -> message deleted; a poison message reaches the dead-letter queue.

@@ -7,6 +7,7 @@ import { runMigrations } from './db/migrate.js';
 import { createPool } from './db/pool.js';
 import { seed } from './db/seed.js';
 import { createApiPublisher } from './events/index.js';
+import { createDispatcher } from './modules/dispatch/dispatcher.js';
 
 const config = loadConfig();
 const pool = createPool(config.databaseUrl);
@@ -22,7 +23,23 @@ const queue = createApiPublisher(config.queue);
 console.log(`[api] patient SMS events: ${queue.description}`);
 const { events } = queue;
 
-const app = createApp({ pool, webOrigins: config.webOrigins, eta: config.eta, events });
+// Auto-dispatch: 0 turns it off entirely (no sweep, no kicks).
+const dispatcher =
+  config.autoDispatchIntervalMs > 0
+    ? createDispatcher(pool, { eta: config.eta, events, intervalMs: config.autoDispatchIntervalMs })
+    : null;
+dispatcher?.start();
+console.log(
+  `[api] auto-dispatch: ${dispatcher ? `on, sweep every ${config.autoDispatchIntervalMs / 1000} s` : 'off'}`,
+);
+
+const app = createApp({
+  pool,
+  webOrigins: config.webOrigins,
+  eta: config.eta,
+  events,
+  ...(dispatcher && { dispatch: dispatcher }),
+});
 const server = app.listen(config.port, (error) => {
   if (error) {
     console.error('[api] failed to start', error);
@@ -35,7 +52,9 @@ const server = app.listen(config.port, (error) => {
 function shutdown(signal: string): void {
   console.log(`[api] ${signal} received, shutting down`);
   server.close(() => {
-    Promise.allSettled([queue.close(), pool.end()]).finally(() => process.exit(0));
+    void (dispatcher?.stop() ?? Promise.resolve())
+      .then(() => Promise.allSettled([queue.close(), pool.end()]))
+      .finally(() => process.exit(0));
   });
   setTimeout(() => process.exit(1), 10_000).unref();
 }

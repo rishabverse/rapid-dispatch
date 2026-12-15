@@ -33,6 +33,8 @@ const exampleBooking = {
   patientName: 'Ravi Kumar',
   phone: '+919876543210',
   pickup: { latitude: 17.4401, longitude: 78.3489 },
+  pickupAddress: 'Near DLF gate 1',
+  pickupArea: 'Gachibowli',
   priority: 'critical',
   status: 'requested',
   hospital: { id: EXAMPLE_HOSPITAL_ID, name: 'CityCare Hospital' },
@@ -40,6 +42,7 @@ const exampleBooking = {
   distanceKm: null,
   etaMinutes: null,
   notes: 'Chest pain, conscious',
+  noAmbulanceSince: null,
   createdAt: '2026-12-15T10:21:04.000Z',
   updatedAt: '2026-12-15T10:21:04.000Z',
 };
@@ -244,8 +247,9 @@ export const openApiDocument = {
         tags: ['Bookings'],
         summary: 'Get one booking with its status history and patient SMS',
         description:
-          '`notifications` lists the SMS the patient was sent: one when an ambulance is ' +
-          'assigned and one when the trip completes (none for a cancellation). They are not ' +
+          '`notifications` lists the SMS the patient was sent: one the first time no ' +
+          'ambulance is free, one when an ambulance is assigned and one when the trip ' +
+          'completes (none for a cancellation). They are not ' +
           'stored: they are rebuilt from the status history with the same template the ' +
           'notification worker uses, so the text matches what the worker logged.',
         parameters: [bookingIdParam],
@@ -541,6 +545,7 @@ export const openApiDocument = {
           'type',
           'status',
           'location',
+          'locationArea',
           'baseArea',
           'currentBookingId',
           'updatedAt',
@@ -551,6 +556,11 @@ export const openApiDocument = {
           type: { type: 'string', enum: [...AMBULANCE_TYPES] },
           status: { type: 'string', enum: [...AMBULANCE_STATUSES] },
           location: ref('LatLng'),
+          locationArea: {
+            type: 'string',
+            example: 'Gachibowli',
+            description: 'The named Hyderabad area nearest to location',
+          },
           baseArea: nullable({ type: 'string', example: 'Gachibowli' }),
           currentBookingId: { ...nullable(uuid), description: 'Active booking, if busy' },
           updatedAt: isoDate,
@@ -578,6 +588,11 @@ export const openApiDocument = {
             ...ref('LatLng'),
             description: 'Inside Hyderabad: latitude 17.20–17.65, longitude 78.20–78.75.',
           },
+          pickupAddress: {
+            ...nullable({ type: 'string', maxLength: 200 }),
+            description: 'Optional address or landmark; trimmed, at most 200 characters.',
+            example: 'Near DLF gate 1',
+          },
           hospitalId: { ...uuid, description: 'An id from GET /hospitals.' },
           priority: { type: 'string', enum: [...BOOKING_PRIORITIES] },
           notes: nullable({ type: 'string', maxLength: 500 }),
@@ -597,6 +612,8 @@ export const openApiDocument = {
           'patientName',
           'phone',
           'pickup',
+          'pickupAddress',
+          'pickupArea',
           'priority',
           'status',
           'hospital',
@@ -604,6 +621,7 @@ export const openApiDocument = {
           'distanceKm',
           'etaMinutes',
           'notes',
+          'noAmbulanceSince',
           'createdAt',
           'updatedAt',
         ],
@@ -612,6 +630,15 @@ export const openApiDocument = {
           patientName: { type: 'string' },
           phone: { type: 'string', description: 'E.164', example: '+919876543210' },
           pickup: ref('LatLng'),
+          pickupAddress: {
+            ...nullable({ type: 'string' }),
+            description: 'Address or landmark typed by the dispatcher',
+          },
+          pickupArea: {
+            type: 'string',
+            example: 'Gachibowli',
+            description: 'The named Hyderabad area nearest to pickup',
+          },
           priority: { type: 'string', enum: [...BOOKING_PRIORITIES] },
           status: { type: 'string', enum: [...BOOKING_STATUSES] },
           hospital: ref('HospitalRef'),
@@ -619,6 +646,12 @@ export const openApiDocument = {
           distanceKm: nullable({ type: 'number' }),
           etaMinutes: nullable({ type: 'integer' }),
           notes: nullable({ type: 'string' }),
+          noAmbulanceSince: {
+            ...nullable(isoDate),
+            description:
+              'First time an assign found no free ambulance; the booking is waiting and ' +
+              'auto-dispatch assigns the next unit that frees up',
+          },
           createdAt: isoDate,
           updatedAt: isoDate,
         },
@@ -638,7 +671,10 @@ export const openApiDocument = {
         type: 'object',
         required: ['event', 'at', 'to', 'text'],
         properties: {
-          event: { type: 'string', enum: ['booking.assigned', 'booking.completed'] },
+          event: {
+            type: 'string',
+            enum: ['booking.waiting', 'booking.assigned', 'booking.completed'],
+          },
           at: { ...isoDate, description: 'When the status change happened' },
           to: { type: 'string', example: '+919876543210' },
           text: {

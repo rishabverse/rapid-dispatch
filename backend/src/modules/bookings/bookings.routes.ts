@@ -18,7 +18,12 @@ const BookingParams = z.object({ id: IdParam });
 /** HTTP layer only: parse input, call the service, send the response. */
 export function bookingRoutes(
   pool: Pool,
-  deps: { eta: EtaOptions; events: EventPublisher },
+  deps: {
+    eta: EtaOptions;
+    events: EventPublisher;
+    /** Auto-dispatch: told when a trip frees an ambulance. */
+    dispatch: { kick: () => void };
+  },
 ): Router {
   const router = Router();
 
@@ -51,14 +56,15 @@ export function bookingRoutes(
   router.patch('/bookings/:id/status', async (req, res) => {
     const { id } = parseOrThrow(BookingParams, req.params, 'INVALID_ID');
     const body = parseOrThrow(UpdateStatusBody, req.body ?? {}, 'VALIDATION_ERROR');
-    res.json(
-      await changeBookingStatus(
-        pool,
-        id,
-        { status: body.status, reason: body.reason ?? null },
-        deps,
-      ),
+    const booking = await changeBookingStatus(
+      pool,
+      id,
+      { status: body.status, reason: body.reason ?? null },
+      deps,
     );
+    // Completed or cancelled may have freed an ambulance for someone waiting.
+    if (booking.status === 'completed' || booking.status === 'cancelled') deps.dispatch.kick();
+    res.json(booking);
   });
 
   return router;

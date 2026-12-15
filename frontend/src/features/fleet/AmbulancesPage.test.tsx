@@ -47,14 +47,15 @@ describe('AmbulancesPage', () => {
     expect(vehicles()).toEqual(['TS09EA1001', 'TS09EA1002', 'TS09EA1004']);
 
     const busyRow = screen.getByRole('row', { name: /TS09EA1001/ });
+    const where = within(busyRow).getByText('Near Gachibowli');
+    expect(where).toHaveAttribute('title', '17.4401, 78.3489');
     expect(within(busyRow).getByText('Busy')).toBeInTheDocument();
-    expect(within(busyRow).getByRole('link', { name: trip.id.slice(0, 8) })).toHaveAttribute(
-      'href',
-      `/bookings/${trip.id}`,
-    );
-    expect(
-      await within(busyRow).findByText('Meera Iyer · critical · en route'),
-    ).toBeInTheDocument();
+    const details = await within(busyRow).findByRole('link', { name: 'Details for Meera Iyer' });
+    expect(details).toHaveAttribute('href', `/bookings/${trip.id}`);
+    expect(details).toHaveTextContent('Details →');
+    expect(within(busyRow).getByText('Meera Iyer')).toBeInTheDocument();
+    expect(within(busyRow).getByText('Critical')).toBeInTheDocument();
+    expect(within(busyRow).getByText('En route')).toBeInTheDocument();
   });
 
   it('filters by status and by type, together', async () => {
