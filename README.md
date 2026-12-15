@@ -23,6 +23,22 @@ docs/            feature scoping document
 - Node.js 18.18+ (22 recommended, see `.nvmrc`) and npm 9+
 - Docker with Compose v2
 
+## Infrastructure (Docker Compose)
+
+```bash
+cp .env.example .env
+npm run infra:up     # docker compose up -d --wait db localstack
+```
+
+| Service    | Port | Notes                                                                                      |
+| ---------- | ---- | ------------------------------------------------------------------------------------------ |
+| db         | 5432 | Postgres 16. Databases `rapiddispatch` (dev) and `rapiddispatch_test` (integration tests). |
+| localstack | 4566 | SQS only. Queue `rapiddispatch-notifications` with DLQ `-dlq` after 3 failed receives.     |
+
+Both services have healthchecks. LocalStack only reports healthy once the queue exists.
+Host ports can be changed with `DB_PORT` / `LOCALSTACK_PORT`. Reset all data with
+`docker compose down -v`. The test database is created only when the data volume is first created.
+
 ## Development
 
 ```bash
