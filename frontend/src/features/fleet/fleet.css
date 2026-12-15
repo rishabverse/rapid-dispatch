@@ -1,0 +1,89 @@
+.filters__divider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--line-2);
+  margin: 0 4px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.t {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: clip;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.t th,
+.t td {
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: middle;
+}
+
+.t thead th {
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.t tbody tr:last-child td,
+.t tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.t__vehicle {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.t__muted {
+  color: var(--muted);
+}
+
+.t__empty {
+  text-align: center;
+  color: var(--muted);
+  padding: 28px 16px;
+}
+
+.t__booking {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+}
+
+.state {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.state--available {
+  background: #dcfae6;
+  color: var(--ok);
+}
+
+.state--busy {
+  background: var(--urgent-bg);
+  color: var(--urgent-fg);
+}
+
+.page__foot {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}

@@ -25,9 +25,7 @@ export function Layout({ status }: { status?: ReactNode }) {
         </Link>
         <nav className="nav" aria-label="Main">
           <NavItem to="/">Board</NavItem>
-          <NavItem to="/ambulances" soon>
-            Ambulances
-          </NavItem>
+          <NavItem to="/ambulances">Ambulances</NavItem>
           <NavItem to="/summary" soon>
             Daily summary
           </NavItem>

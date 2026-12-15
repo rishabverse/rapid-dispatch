@@ -1,8 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
-import { ApiError } from '../../api/client';
+import { ConnectionBanner } from '../../components/ConnectionBanner';
 import { NoticeBar, type Notice } from '../../components/Notice';
-import { formatTime } from '../../lib/format';
 import { useDebounced, useNow } from '../../lib/hooks';
 import { BOARD_COLUMNS, STATUS_LABEL } from '../../lib/status';
 import type { Booking } from '../../types/api';
@@ -54,7 +53,6 @@ export function BoardPage() {
   });
   const ambulances = useAmbulances();
 
-  const offline = all.isError && all.error instanceof ApiError && all.error.isNetworkError;
   const bookings = shown.data?.data;
   const total = all.data?.pagination.total;
 
@@ -92,22 +90,7 @@ export function BoardPage() {
         </label>
       </div>
 
-      {all.isError && (
-        <div className="banner banner--down" role="alert">
-          <span className="banner__title">
-            {offline ? 'Connection lost.' : 'The board could not be refreshed.'}
-          </span>
-          <span className="banner__text">
-            {all.data
-              ? `Showing data from ${formatTime(all.dataUpdatedAt)}. Retrying every 3 s; actions are paused.`
-              : 'Retrying every 3 s.'}
-            {!offline && all.error instanceof Error && ` (${all.error.message})`}
-          </span>
-          <button type="button" className="banner__btn" onClick={() => void all.refetch()}>
-            Retry now
-          </button>
-        </div>
-      )}
+      <ConnectionBanner query={all} what="The board" />
 
       {notice && <NoticeBar notice={notice} onDismiss={dismissNotice} />}
 
