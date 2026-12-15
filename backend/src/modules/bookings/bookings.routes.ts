@@ -31,7 +31,7 @@ export function bookingRoutes(
   router.post('/bookings', async (req, res) => {
     const input = parseOrThrow(CreateBookingBody, req.body ?? {}, 'VALIDATION_ERROR');
     const booking = await createBooking(pool, input);
-    res.status(201).location(`/bookings/${booking.id}`).json(booking);
+    res.status(201).location(`${req.baseUrl}/bookings/${booking.id}`).json(booking);
   });
 
   // F-04: filters + offset pagination, critical first then oldest first.

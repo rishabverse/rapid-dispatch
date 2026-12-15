@@ -4,7 +4,7 @@ import type { ApiErrorBody } from '../types/api.js';
 
 /** Unknown routes become a 404 in the standard envelope. */
 export const routeNotFound: RequestHandler = (req, _res, next) => {
-  next(notFound('ROUTE_NOT_FOUND', `No route for ${req.method} ${req.path}`));
+  next(notFound('ROUTE_NOT_FOUND', `No route for ${req.method} ${req.originalUrl.split('?')[0]}`));
 };
 
 /** Errors that Express's JSON body parser tags with a `type`. */

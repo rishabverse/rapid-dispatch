@@ -7,7 +7,7 @@ const ctx = useTestContext();
 const hospitalId = () => ctx.hospitals[0]!.id;
 
 async function create(overrides: Parameters<typeof bookingBody>[1] = {}): Promise<BookingDetail> {
-  const res = await ctx.api.post('/bookings').send(bookingBody(hospitalId(), overrides));
+  const res = await ctx.api.post('/api/v1/bookings').send(bookingBody(hospitalId(), overrides));
   expect(res.status).toBe(201);
   return res.body;
 }
@@ -15,7 +15,7 @@ async function create(overrides: Parameters<typeof bookingBody>[1] = {}): Promis
 describe('POST /bookings', () => {
   // T-20
   it('names the pickup area and keeps the address or landmark, trimmed', async () => {
-    const res = await ctx.api.post('/bookings').send(
+    const res = await ctx.api.post('/api/v1/bookings').send(
       bookingBody(hospitalId(), {
         pickup: { latitude: 17.4933, longitude: 78.3915 },
         pickupAddress: '  Opp. JNTU gate 2 ',
@@ -24,17 +24,17 @@ describe('POST /bookings', () => {
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ pickupArea: 'Kukatpally', pickupAddress: 'Opp. JNTU gate 2' });
 
-    const listed = (await ctx.api.get('/bookings')).body.data[0];
+    const listed = (await ctx.api.get('/api/v1/bookings')).body.data[0];
     expect(listed).toMatchObject({ pickupArea: 'Kukatpally', pickupAddress: 'Opp. JNTU gate 2' });
 
     const blank = await ctx.api
-      .post('/bookings')
+      .post('/api/v1/bookings')
       .send(bookingBody(hospitalId(), { pickupAddress: '   ' }));
     expect(blank.body.pickupAddress).toBeNull();
   });
 
   it('creates a requested booking with one history row', async () => {
-    const res = await ctx.api.post('/bookings').send(
+    const res = await ctx.api.post('/api/v1/bookings').send(
       bookingBody(hospitalId(), {
         patientName: '  Ravi Kumar ',
         phone: '9876543210',
@@ -43,7 +43,7 @@ describe('POST /bookings', () => {
     );
 
     expect(res.status).toBe(201);
-    expect(res.headers.location).toBe(`/bookings/${res.body.id}`);
+    expect(res.headers.location).toBe(`/api/v1/bookings/${res.body.id}`);
     expect(res.body).toMatchObject({
       patientName: 'Ravi Kumar',
       phone: '+919876543210',
@@ -106,14 +106,14 @@ describe('POST /bookings', () => {
     ['address too long', { pickupAddress: 'x'.repeat(201) }, 'pickupAddress', 'at most 200'],
     ['unknown key', { foo: 1 }, 'foo', 'Unrecognized key: foo'],
   ])('rejects %s with a field error', async (_case, overrides, field, message) => {
-    const res = await ctx.api.post('/bookings').send(bookingBody(hospitalId(), overrides));
+    const res = await ctx.api.post('/api/v1/bookings').send(bookingBody(hospitalId(), overrides));
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
     expect(res.body.error.details.fields[field]).toContain(message);
   });
 
   it('lists every missing field', async () => {
-    const res = await ctx.api.post('/bookings').send({});
+    const res = await ctx.api.post('/api/v1/bookings').send({});
     expect(res.status).toBe(400);
     expect(res.body.error.details.fields).toEqual({
       patientName: 'patientName is required',
@@ -125,14 +125,14 @@ describe('POST /bookings', () => {
   });
 
   it('rejects a body that is not a JSON object', async () => {
-    const res = await ctx.api.post('/bookings').send([1, 2]);
+    const res = await ctx.api.post('/api/v1/bookings').send([1, 2]);
     expect(res.status).toBe(400);
     expect(res.body.error.details.fields._body).toBe('Body must be a JSON object');
   });
 
   it('rejects malformed JSON', async () => {
     const res = await ctx.api
-      .post('/bookings')
+      .post('/api/v1/bookings')
       .set('content-type', 'application/json')
       .send('{"patientName": ');
     expect(res.status).toBe(400);
@@ -143,14 +143,17 @@ describe('POST /bookings', () => {
   });
 
   it('rejects a non-JSON body with 415', async () => {
-    const res = await ctx.api.post('/bookings').set('content-type', 'text/plain').send('hello');
+    const res = await ctx.api
+      .post('/api/v1/bookings')
+      .set('content-type', 'text/plain')
+      .send('hello');
     expect(res.status).toBe(415);
     expect(res.body.error.code).toBe('UNSUPPORTED_MEDIA_TYPE');
   });
 
   // T-22
   it('returns 404 for a hospital that does not exist, and writes nothing', async () => {
-    const res = await ctx.api.post('/bookings').send(bookingBody(randomUUID()));
+    const res = await ctx.api.post('/api/v1/bookings').send(bookingBody(randomUUID()));
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('HOSPITAL_NOT_FOUND');
     const { rows } = await ctx.pool.query('SELECT count(*)::int AS n FROM bookings');
@@ -187,7 +190,7 @@ describe('GET /bookings', () => {
       { name: 'Critical newer', priority: 'critical' },
       { name: 'Normal new', priority: 'normal' },
     ]);
-    const res = await ctx.api.get('/bookings');
+    const res = await ctx.api.get('/api/v1/bookings');
     expect(res.status).toBe(200);
     expect(names(res)).toEqual([
       'Critical new',
@@ -207,7 +210,7 @@ describe('GET /bookings', () => {
       { name: 'Pt D', priority: 'normal' },
       { name: 'Pt E', priority: 'normal' },
     ]);
-    const res = await ctx.api.get('/bookings?page=2&pageSize=2');
+    const res = await ctx.api.get('/api/v1/bookings?page=2&pageSize=2');
     expect(names(res)).toEqual(['Pt C', 'Pt D']);
     expect(res.body.pagination).toEqual({ page: 2, pageSize: 2, total: 5, totalPages: 3 });
   });
@@ -219,13 +222,13 @@ describe('GET /bookings', () => {
       { name: 'norm-req', priority: 'normal' },
       { name: 'crit-done', priority: 'critical', status: 'cancelled' },
     ]);
-    expect(names(await ctx.api.get('/bookings?priority=critical,urgent'))).toEqual([
+    expect(names(await ctx.api.get('/api/v1/bookings?priority=critical,urgent'))).toEqual([
       'crit-req',
       'crit-done',
       'urg-req',
     ]);
-    expect(names(await ctx.api.get('/bookings?status=cancelled'))).toEqual(['crit-done']);
-    expect(names(await ctx.api.get('/bookings?status=requested&priority=normal'))).toEqual([
+    expect(names(await ctx.api.get('/api/v1/bookings?status=cancelled'))).toEqual(['crit-done']);
+    expect(names(await ctx.api.get('/api/v1/bookings?status=requested&priority=normal'))).toEqual([
       'norm-req',
     ]);
   });
@@ -235,8 +238,8 @@ describe('GET /bookings', () => {
       { name: 'open', priority: 'normal' },
       { name: 'done', priority: 'normal', status: 'cancelled' },
     ]);
-    expect(names(await ctx.api.get('/bookings?active=true'))).toEqual(['open']);
-    expect(names(await ctx.api.get('/bookings?active=false'))).toEqual(['open', 'done']);
+    expect(names(await ctx.api.get('/api/v1/bookings?active=true'))).toEqual(['open']);
+    expect(names(await ctx.api.get('/api/v1/bookings?active=false'))).toEqual(['open', 'done']);
   });
 
   describe('?q= search', () => {
@@ -246,7 +249,7 @@ describe('GET /bookings', () => {
       await create({ patientName: 'Kiran Ravindra', phone: '7012345678' });
     }
     const search = async (q: string) =>
-      names(await ctx.api.get(`/bookings?q=${encodeURIComponent(q)}`)).sort();
+      names(await ctx.api.get(`/api/v1/bookings?q=${encodeURIComponent(q)}`)).sort();
 
     it('matches part of the name, ignoring case', async () => {
       await seedSearch();
@@ -269,16 +272,16 @@ describe('GET /bookings', () => {
 
     it('combines with the other filters and counts only matches', async () => {
       await seedSearch();
-      const ravi = (await ctx.api.get('/bookings?q=ravi')).body.data as Booking[];
+      const ravi = (await ctx.api.get('/api/v1/bookings?q=ravi')).body.data as Booking[];
       await ctx.pool.query(`UPDATE bookings SET status = 'cancelled' WHERE id = $1`, [ravi[0]!.id]);
-      const res = await ctx.api.get('/bookings?q=ravi&active=true');
+      const res = await ctx.api.get('/api/v1/bookings?q=ravi&active=true');
       expect(res.body.data).toHaveLength(1);
       expect(res.body.pagination.total).toBe(1);
     });
   });
 
   it('returns an empty page with total 0', async () => {
-    const res = await ctx.api.get('/bookings');
+    const res = await ctx.api.get('/api/v1/bookings');
     expect(res.body).toEqual({
       data: [],
       pagination: { page: 1, pageSize: 20, total: 0, totalPages: 0 },
@@ -296,7 +299,7 @@ describe('GET /bookings', () => {
     ['q=', 'q'],
     [`q=${'a'.repeat(101)}`, 'q'],
   ])('rejects ?%s with 400 INVALID_QUERY', async (query, field) => {
-    const res = await ctx.api.get(`/bookings?${query}`);
+    const res = await ctx.api.get(`/api/v1/bookings?${query}`);
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('INVALID_QUERY');
     expect(res.body.error.details.fields).toHaveProperty(field);
@@ -306,7 +309,7 @@ describe('GET /bookings', () => {
 describe('GET /bookings/:id', () => {
   // T-24
   it('returns 400 INVALID_ID for a malformed id', async () => {
-    const res = await ctx.api.get('/bookings/123');
+    const res = await ctx.api.get('/api/v1/bookings/123');
     expect(res.status).toBe(400);
     expect(res.body.error).toMatchObject({
       code: 'INVALID_ID',
@@ -315,14 +318,14 @@ describe('GET /bookings/:id', () => {
   });
 
   it('returns 404 BOOKING_NOT_FOUND for an unknown id', async () => {
-    const res = await ctx.api.get(`/bookings/${randomUUID()}`);
+    const res = await ctx.api.get(`/api/v1/bookings/${randomUUID()}`);
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('BOOKING_NOT_FOUND');
   });
 
   it('returns the booking with its history', async () => {
     const created = await create({ priority: 'urgent' });
-    const res = await ctx.api.get(`/bookings/${created.id}`);
+    const res = await ctx.api.get(`/api/v1/bookings/${created.id}`);
     expect(res.status).toBe(200);
     expect(res.body).toEqual(created);
   });

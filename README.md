@@ -39,7 +39,7 @@ docker compose up --build        # db + localstack + api + web
 ```
 
 - Dispatcher app: **http://localhost:5173**
-- API docs with "Try it out": **http://localhost:4000/docs** (Swagger UI)
+- API docs with "Try it out": **http://localhost:4000/api/v1/docs** (Swagger UI; every endpoint is under `/api/v1`)
 
 The API container applies migrations and the seed on start, so a fresh clone needs nothing else.
 For backend development, start only the infrastructure and run the API on the host:

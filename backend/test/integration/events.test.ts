@@ -9,14 +9,15 @@ const KONDAPUR = { latitude: 17.4622, longitude: 78.3568 };
 
 async function create(overrides: Parameters<typeof bookingBody>[1] = {}): Promise<BookingDetail> {
   const res = await ctx.api
-    .post('/bookings')
+    .post('/api/v1/bookings')
     .send(bookingBody(ctx.hospitals[0]!.id, { pickup: KONDAPUR, ...overrides }));
   expect(res.status).toBe(201);
   return res.body;
 }
 
-const assign = (id: string) => ctx.api.post(`/bookings/${id}/assign`);
-const patch = (id: string, body: object) => ctx.api.patch(`/bookings/${id}/status`).send(body);
+const assign = (id: string) => ctx.api.post(`/api/v1/bookings/${id}/assign`);
+const patch = (id: string, body: object) =>
+  ctx.api.patch(`/api/v1/bookings/${id}/status`).send(body);
 
 async function walk(id: string, ...statuses: string[]) {
   for (const status of statuses) expect((await patch(id, { status })).status).toBe(200);
@@ -85,7 +86,7 @@ describe('patient SMS events (published after commit)', () => {
     expect((await assign(booking.id)).status).toBe(409); // a retry: no second SMS
     expect(ctx.events.published.map((e) => e.type)).toEqual(['booking.waiting']);
 
-    const res = await ctx.api.get(`/bookings/${booking.id}`);
+    const res = await ctx.api.get(`/api/v1/bookings/${booking.id}`);
     expect(res.body.status).toBe('requested');
     expect(res.body.noAmbulanceSince).toEqual(expect.any(String));
     expect(ctx.events.published[0]).toMatchObject({
@@ -105,7 +106,7 @@ describe('patient SMS events (published after commit)', () => {
     // Once a unit frees up and it is assigned, the assignment SMS follows.
     await ctx.pool.query(`UPDATE ambulances SET status = 'available'`);
     expect((await assign(booking.id)).status).toBe(200);
-    const after = await ctx.api.get(`/bookings/${booking.id}`);
+    const after = await ctx.api.get(`/api/v1/bookings/${booking.id}`);
     expect(after.body.notifications.map((n: { event: string }) => n.event)).toEqual([
       'booking.waiting',
       'booking.assigned',
@@ -131,7 +132,7 @@ describe('GET /bookings/:id notifications (rebuilt from history)', () => {
   it('lists nothing before an ambulance is assigned', async () => {
     const booking = await create();
     expect(booking.notifications).toEqual([]);
-    expect((await ctx.api.get(`/bookings/${booking.id}`)).body.notifications).toEqual([]);
+    expect((await ctx.api.get(`/api/v1/bookings/${booking.id}`)).body.notifications).toEqual([]);
   });
 
   it('matches, word for word, the SMS the worker logs for the published events', async () => {
@@ -139,7 +140,7 @@ describe('GET /bookings/:id notifications (rebuilt from history)', () => {
     await assign(booking.id);
     await walk(booking.id, 'en_route', 'at_pickup', 'to_hospital', 'completed');
 
-    const res = await ctx.api.get(`/bookings/${booking.id}`);
+    const res = await ctx.api.get(`/api/v1/bookings/${booking.id}`);
     const at = (status: string) =>
       res.body.history.find((h: { toStatus: string }) => h.toStatus === status).changedAt;
     const [assigned, completed] = ctx.events.published;
@@ -166,7 +167,7 @@ describe('GET /bookings/:id notifications (rebuilt from history)', () => {
     const booking = await create();
     await assign(booking.id);
     await walk(booking.id, 'cancelled');
-    const res = await ctx.api.get(`/bookings/${booking.id}`);
+    const res = await ctx.api.get(`/api/v1/bookings/${booking.id}`);
     expect(res.body.notifications.map((n: { event: string }) => n.event)).toEqual([
       'booking.assigned',
     ]);

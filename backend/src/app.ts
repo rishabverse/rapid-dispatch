@@ -1,5 +1,5 @@
 import cors from 'cors';
-import express, { type Express } from 'express';
+import express, { Router, type Express } from 'express';
 import type { Pool } from 'pg';
 import { docsRoutes } from './docs/docs.routes.js';
 import { DEFAULT_ETA_OPTIONS, type EtaOptions } from './domain/eta.js';
@@ -12,6 +12,13 @@ import { bookingRoutes } from './modules/bookings/bookings.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { hospitalRoutes } from './modules/hospitals/hospitals.routes.js';
 import { reportRoutes } from './modules/reports/reports.routes.js';
+
+/**
+ * Every app endpoint lives under this prefix (URI versioning). A breaking
+ * change would ship as /api/v2 next to it; additive changes stay in v1.
+ * /health stays unversioned: it is for the platform's probes, not clients.
+ */
+export const API_PREFIX = '/api/v1';
 
 export interface AppDeps {
   pool: Pool;
@@ -40,18 +47,21 @@ export function createApp(deps: AppDeps): Express {
   app.use(requireJson);
   app.use(express.json({ limit: '10kb' }));
 
-  app.use(docsRoutes());
   app.use(healthRoutes(deps.pool));
-  app.use(
+  app.use(docsRoutes(API_PREFIX));
+
+  const v1 = Router();
+  v1.use(
     bookingRoutes(deps.pool, {
       eta: deps.eta ?? DEFAULT_ETA_OPTIONS,
       events: deps.events ?? noopPublisher,
       dispatch: deps.dispatch ?? { kick: () => {} },
     }),
   );
-  app.use(ambulanceRoutes(deps.pool));
-  app.use(hospitalRoutes(deps.pool));
-  app.use(reportRoutes(deps.pool));
+  v1.use(ambulanceRoutes(deps.pool));
+  v1.use(hospitalRoutes(deps.pool));
+  v1.use(reportRoutes(deps.pool));
+  app.use(API_PREFIX, v1);
 
   app.use(routeNotFound);
   app.use(errorHandler);

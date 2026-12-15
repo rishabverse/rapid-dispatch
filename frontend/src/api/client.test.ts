@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { duplicatesOf, listBookings } from './bookings';
-import { API_URL, ApiError, request } from './client';
+import { API_ORIGIN, API_URL, ApiError, request } from './client';
 
 function respond(status: number, body: unknown, statusText = '') {
   const text = typeof body === 'string' ? body : JSON.stringify(body);
@@ -36,6 +36,7 @@ describe('request', () => {
 
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(String(url)).toBe(`${API_URL}/bookings`);
+    expect(String(url)).toBe(`${API_ORIGIN}/api/v1/bookings`);
     expect(init?.method).toBe('POST');
     expect(init?.body).toBe('{"a":1}');
     expect(init?.headers['Content-Type']).toBe('application/json');
@@ -49,7 +50,7 @@ describe('request', () => {
     await listBookings({ q: '   ' });
 
     const first = new URL(String(fetchMock.mock.calls[0]![0]));
-    expect(first.pathname).toBe('/bookings');
+    expect(first.pathname).toBe('/api/v1/bookings');
     expect(Object.fromEntries(first.searchParams)).toEqual({
       active: 'true',
       priority: 'critical,urgent',

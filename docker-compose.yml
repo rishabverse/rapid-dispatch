@@ -2,7 +2,7 @@ name: rapid-dispatch
 
 # One command: `docker compose up --build`
 #   web  http://localhost:5173  (dispatcher app)
-#   api  http://localhost:4000  (Swagger UI at /docs)
+#   api  http://localhost:4000  (endpoints under /api/v1, Swagger UI at /api/v1/docs)
 #   worker                      (patient SMS: `docker compose logs -f worker`)
 
 # Queue settings shared by the API (publishes) and the worker (consumes).

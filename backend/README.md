@@ -13,8 +13,9 @@ npm run dev          # migrates + seeds, then serves http://localhost:4000 with 
 npm run dev:worker   # only with QUEUE_DRIVER=sqs: consumes the queue, logs patient SMS
 ```
 
-**API docs: http://localhost:4000/docs** (Swagger UI; `/` redirects there). Every endpoint has
-"Try it out" with a working example. The raw OpenAPI 3.1 spec is at `/openapi.json`, written in
+**API docs: http://localhost:4000/api/v1/docs** (Swagger UI; `/` and `/docs` redirect there). Every
+endpoint has "Try it out" with a working example. The raw OpenAPI 3.1 spec is at
+`/api/v1/openapi.json`, written in
 [`src/docs/openapi.ts`](src/docs/openapi.ts); a unit test fails if a route is added without
 being documented.
 
@@ -38,18 +39,23 @@ endpoint, including the error cases.
 
 ## Endpoints
 
-| Method | Path                     | Notes                                                                                 |
-| ------ | ------------------------ | ------------------------------------------------------------------------------------- |
-| GET    | `/health`                | DB ping; 503 when the database is down                                                |
-| POST   | `/bookings`              | Create (status `requested`); 201 + `Location`                                         |
-| GET    | `/bookings`              | `status`, `priority` (comma lists), `active`, `q` (name or phone), `page`, `pageSize` |
-| POST   | `/bookings/:id/assign`   | Nearest suitable ambulance, race-safe; no body                                        |
-| PATCH  | `/bookings/:id/status`   | `{ status, reason? }`: next status or cancel                                          |
-| GET    | `/bookings/:id`          | Booking + status history + patient SMS (rebuilt from history, not stored)             |
-| GET    | `/ambulances`            | `status`, `type` filters; `currentBookingId` when on a trip                           |
-| GET    | `/hospitals`             | Options for the create form                                                           |
-| GET    | `/reports/daily-summary` | `date` (IST day, default today): counts per status and priority, avg time to pickup   |
-| GET    | `/docs`, `/openapi.json` | Swagger UI and the OpenAPI spec                                                       |
+Every endpoint is versioned in the path: **`/api/v1`** (the `API_PREFIX` in `src/app.ts`). Additive
+changes (new fields, new endpoints) stay in v1; a breaking change would ship as `/api/v2` alongside
+it. `/health` stays at the root because it is for the platform's health checks, not for clients.
+Unversioned API paths such as `/bookings` return `404 ROUTE_NOT_FOUND`.
+
+| Method | Path                                   | Notes                                                                                 |
+| ------ | -------------------------------------- | ------------------------------------------------------------------------------------- |
+| GET    | `/health`                              | DB ping; 503 when the database is down                                                |
+| POST   | `/api/v1/bookings`                     | Create (status `requested`); 201 + `Location`                                         |
+| GET    | `/api/v1/bookings`                     | `status`, `priority` (comma lists), `active`, `q` (name or phone), `page`, `pageSize` |
+| POST   | `/api/v1/bookings/:id/assign`          | Nearest suitable ambulance, race-safe; no body                                        |
+| PATCH  | `/api/v1/bookings/:id/status`          | `{ status, reason? }`: next status or cancel                                          |
+| GET    | `/api/v1/bookings/:id`                 | Booking + status history + patient SMS (rebuilt from history, not stored)             |
+| GET    | `/api/v1/ambulances`                   | `status`, `type` filters; `currentBookingId` when on a trip                           |
+| GET    | `/api/v1/hospitals`                    | Options for the create form                                                           |
+| GET    | `/api/v1/reports/daily-summary`        | `date` (IST day, default today): counts per status and priority, avg time to pickup   |
+| GET    | `/api/v1/docs`, `/api/v1/openapi.json` | Swagger UI and the OpenAPI spec (old `/docs`, `/openapi.json` redirect with 301)      |
 
 Every error uses one envelope:
 
@@ -68,13 +74,13 @@ Every error uses one envelope:
 | 415    | `UNSUPPORTED_MEDIA_TYPE` (body is not JSON)                                                                               |
 | 500    | `INTERNAL_ERROR` (generic message; details only in server logs)                                                           |
 
-Validation rules for `POST /bookings`: name trimmed, 2–100 characters; phone is an Indian mobile
+Validation rules for `POST /api/v1/bookings`: name trimmed, 2–100 characters; phone is an Indian mobile
 (optional `+91`/`0`, 10 digits starting 6–9, spaces and hyphens ignored) stored as
 `+91XXXXXXXXXX`; pickup inside Hyderabad (lat 17.20–17.65, lng 78.20–78.75); priority
 `critical | urgent | normal`; notes up to 500 characters; unknown keys rejected.
 
 **Duplicate check.** If the same phone number already has an _active_ booking (not completed or
-cancelled) whose pickup is within 200 m, `POST /bookings` answers `409 POSSIBLE_DUPLICATE` and
+cancelled) whose pickup is within 200 m, `POST /api/v1/bookings` answers `409 POSSIBLE_DUPLICATE` and
 lists the match(es) in `details.duplicates`. Resending with `"confirmNewIncident": true` creates it
 anyway (e.g. a second patient at the same accident). Both conditions are required, so another
 caller at the same spot, or the same caller booking elsewhere, is never flagged. The check warns
@@ -84,12 +90,12 @@ simultaneous requests cannot both get through.
 
 ## Assignment and status rules
 
-- **Assign** (`POST /bookings/:id/assign`): critical -> nearest **ALS**, else nearest BLS;
+- **Assign** (`POST /api/v1/bookings/:id/assign`): critical -> nearest **ALS**, else nearest BLS;
   urgent / normal -> nearest **BLS** (ALS kept free for critical calls), else nearest ALS.
   Straight-line (Haversine) distance; ties go to the lower vehicle number. The response explains
   the choice (`selectionReason`) and gives a rough ETA (km × 1.4 at 25 km/h, minimum 2 min).
   No free ambulance -> `409 NO_AMBULANCE_AVAILABLE`; the booking stays `requested`.
-- **Status** (`PATCH /bookings/:id/status`): `requested -> assigned -> en_route -> at_pickup ->
+- **Status** (`PATCH /api/v1/bookings/:id/status`): `requested -> assigned -> en_route -> at_pickup ->
 to_hospital -> completed`; cancel before `to_hospital`. The body names the target status, so a
   double click is a 409 and can never skip a step. Completed or cancelled frees the ambulance in
   the same transaction; on completion it moves to the destination hospital.
@@ -151,7 +157,7 @@ a log line in the worker, with the phone masked:
   the worker skips ids it has already handled. Kept in memory for the prototype; a
   `processed_events` table is the production version.
 - **One template, nothing stored.** `src/domain/notifications.ts` builds the event, the SMS text
-  and the log line. `GET /bookings/:id` rebuilds the same events from the status history and
+  and the log line. `GET /api/v1/bookings/:id` rebuilds the same events from the status history and
   returns their texts as `notifications`, word for word what the worker logged. The trade-off:
   the list shows what was triggered, so an SMS lost to a queue outage still appears there. Watch it live with `docker compose logs -f worker`.
 

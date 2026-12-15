@@ -6,7 +6,13 @@ import { SEED_HOSPITALS } from '../../src/db/seedData.js';
 import { CreateBookingBody } from '../../src/modules/bookings/bookings.schemas.js';
 
 /** Routes that serve the docs themselves; not part of the documented API. */
-const DOCS_ROUTES = new Set(['GET /', 'GET /openapi.json']);
+const DOCS_ROUTES = new Set([
+  'GET /',
+  'GET /docs',
+  'GET /openapi.json',
+  'GET /api/v1/openapi.json',
+]);
+const HTTP_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete']);
 
 interface Layer {
   route?: { path: string; methods: Record<string, boolean> };
@@ -35,7 +41,11 @@ function registeredRoutes(): string[] {
 
 function documentedRoutes(): string[] {
   return Object.entries(openApiDocument.paths)
-    .flatMap(([path, ops]) => Object.keys(ops).map((m) => `${m.toUpperCase()} ${path}`))
+    .flatMap(([path, ops]) =>
+      Object.keys(ops)
+        .filter((m) => HTTP_METHODS.has(m))
+        .map((m) => `${m.toUpperCase()} ${path}`),
+    )
     .sort();
 }
 

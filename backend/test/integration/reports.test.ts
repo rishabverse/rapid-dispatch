@@ -26,7 +26,7 @@ async function seed(specs: Spec[]): Promise<void> {
   );
   for (const [i, spec] of specs.entries()) {
     const res = await ctx.api
-      .post('/bookings')
+      .post('/api/v1/bookings')
       .send(bookingBody(ctx.hospitals[0]!.id, { priority: spec.priority }));
     expect(res.status).toBe(201);
     const id: string = res.body.id;
@@ -50,7 +50,7 @@ async function seed(specs: Spec[]): Promise<void> {
 }
 
 async function summary(date?: string): Promise<DailySummary> {
-  const res = await ctx.api.get('/reports/daily-summary').query(date ? { date } : {});
+  const res = await ctx.api.get('/api/v1/reports/daily-summary').query(date ? { date } : {});
   expect(res.status).toBe(200);
   return res.body;
 }
@@ -129,7 +129,7 @@ describe('GET /reports/daily-summary', () => {
   });
 
   it('defaults to today in IST', async () => {
-    const res = await ctx.api.post('/bookings').send(bookingBody(ctx.hospitals[0]!.id));
+    const res = await ctx.api.post('/api/v1/bookings').send(bookingBody(ctx.hospitals[0]!.id));
     expect(res.status).toBe(201);
     const s = await summary();
     expect(s.date).toBe(todayInIst());
@@ -142,14 +142,14 @@ describe('GET /reports/daily-summary', () => {
     ['date=16-12-2026', 'date must be a date as YYYY-MM-DD'],
     ['date=2999-01-01', 'date must not be in the future'],
   ])('rejects ?%s with 400 INVALID_QUERY', async (query, message) => {
-    const res = await ctx.api.get(`/reports/daily-summary?${query}`);
+    const res = await ctx.api.get(`/api/v1/reports/daily-summary?${query}`);
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('INVALID_QUERY');
     expect(res.body.error.details.fields).toEqual({ date: message });
   });
 
   it('rejects unknown query parameters', async () => {
-    const res = await ctx.api.get('/reports/daily-summary?day=2026-12-10');
+    const res = await ctx.api.get('/api/v1/reports/daily-summary?day=2026-12-10');
     expect(res.status).toBe(400);
     expect(res.body.error.details.fields).toHaveProperty('day');
   });

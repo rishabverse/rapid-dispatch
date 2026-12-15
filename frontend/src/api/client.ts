@@ -1,9 +1,15 @@
 import type { ApiErrorBody, ErrorCode } from '../types/api';
 
-export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(
+/** Where the API server is (origin only, e.g. https://api.example.com). */
+export const API_ORIGIN = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(
   /\/+$/,
   '',
 );
+
+/** API version this client speaks; every request path goes under it. */
+export const API_PREFIX = '/api/v1';
+
+export const API_URL = API_ORIGIN + API_PREFIX;
 
 /** Codes the client adds on top of the API's own: no response, or a body we can't read. */
 export type ClientErrorCode = 'NETWORK_ERROR' | 'UNEXPECTED_RESPONSE';

@@ -12,7 +12,7 @@ const NEARBY = { latitude: 17.441, longitude: 78.3489 };
 const FAR = { latitude: 17.4501, longitude: 78.3489 };
 
 function post(overrides: Parameters<typeof bookingBody>[1]) {
-  return ctx.api.post('/bookings').send(bookingBody(ctx.hospitals[0]!.id, overrides));
+  return ctx.api.post('/api/v1/bookings').send(bookingBody(ctx.hospitals[0]!.id, overrides));
 }
 
 async function countBookings(): Promise<number> {

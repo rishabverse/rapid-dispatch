@@ -83,7 +83,7 @@ describe('BoardPage', () => {
     renderWithProviders(<BoardPage />);
     await screen.findByText('Ravi Kumar');
 
-    const first = calls.find((c) => c.url.pathname === '/bookings')!;
+    const first = calls.find((c) => c.url.pathname === '/api/v1/bookings')!;
     expect(Object.fromEntries(first.url.searchParams)).toEqual({ active: 'true', pageSize: '100' });
 
     await user.type(screen.getByRole('searchbox', { name: /search/i }), 'ravi');

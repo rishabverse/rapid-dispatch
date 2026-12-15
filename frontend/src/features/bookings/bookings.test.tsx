@@ -362,7 +362,7 @@ describe('new booking form', () => {
     await user.click(within(dup).getByRole('button', { name: 'Create anyway' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent('TS09EA1012 (ALS) to Ravi Kumar');
-    const posts = calls.filter((c) => c.method === 'POST' && c.url.pathname === '/bookings');
+    const posts = calls.filter((c) => c.method === 'POST' && c.url.pathname === '/api/v1/bookings');
     expect(posts).toHaveLength(2);
     expect(posts[0]!.body).toEqual({
       patientName: 'Ravi Kumar',
@@ -372,7 +372,9 @@ describe('new booking form', () => {
       priority: 'critical',
     });
     expect(posts[1]!.body).toMatchObject({ confirmNewIncident: true });
-    expect(calls.some((c) => c.url.pathname === `/bookings/${created.id}/assign`)).toBe(true);
+    expect(calls.some((c) => c.url.pathname === `/api/v1/bookings/${created.id}/assign`)).toBe(
+      true,
+    );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

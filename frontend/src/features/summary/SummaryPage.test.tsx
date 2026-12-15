@@ -34,7 +34,7 @@ function render(path = '/summary', summary = {}) {
   const view = renderWithProviders(<SummaryPage />, { path: '/summary', initialPath: path });
   const asked = () =>
     calls
-      .filter((c) => c.url.pathname === '/reports/daily-summary')
+      .filter((c) => c.url.pathname === '/api/v1/reports/daily-summary')
       .map((c) => c.url.searchParams.get('date'));
   return { asked, user: userEvent.setup(), ...view };
 }
