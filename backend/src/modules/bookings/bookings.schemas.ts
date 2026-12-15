@@ -73,6 +73,10 @@ export const CreateBookingBody = z.strictObject(
       .max(500, 'notes must be at most 500 characters')
       .nullish()
       .transform((v) => v || null), // "" and null both mean "no notes"
+    // Dispatcher override for the duplicate check (a genuine second patient).
+    confirmNewIncident: z
+      .boolean({ error: 'confirmNewIncident must be true or false' })
+      .default(false),
   },
   { error: 'Body must be a JSON object' },
 );

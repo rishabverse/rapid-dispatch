@@ -38,14 +38,19 @@ export function useTestContext(): TestContext {
   return ctx;
 }
 
-/** A valid POST /bookings body; override any field. */
+let phoneCounter = 0;
+
+/**
+ * A valid POST /bookings body; override any field. Each call gets its own
+ * phone number, so unrelated test bookings never trip the duplicate check.
+ */
 export function bookingBody(
   hospitalId: string,
   overrides: Partial<Record<keyof CreateBookingRequest, unknown>> = {},
 ): Record<string, unknown> {
   return {
     patientName: 'Ravi Kumar',
-    phone: '9876543210',
+    phone: `98765${String(phoneCounter++).padStart(5, '0')}`,
     pickup: { latitude: 17.4401, longitude: 78.3489 },
     hospitalId,
     priority: 'normal',

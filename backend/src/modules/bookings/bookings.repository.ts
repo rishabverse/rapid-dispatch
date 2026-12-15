@@ -1,4 +1,5 @@
 import type { Queryable } from '../../db/transaction.js';
+import type { CallerActiveBooking } from '../../domain/duplicates.js';
 import type { Booking, StatusHistoryEntry } from '../../types/api.js';
 import type { AmbulanceType, BookingPriority, BookingStatus } from '../../types/enums.js';
 import type { CreateBookingInput } from './bookings.schemas.js';
@@ -153,4 +154,35 @@ export async function listBookings(
     ),
   ]);
   return { rows: list.rows.map(toBooking), total: count.rows[0]?.total ?? 0 };
+}
+
+/**
+ * Active (not completed/cancelled) bookings raised from this phone number,
+ * for the duplicate check on create. Uses idx_bookings_phone_active.
+ */
+export async function findActiveBookingsByPhone(
+  db: Queryable,
+  phone: string,
+): Promise<CallerActiveBooking[]> {
+  const { rows } = await db.query<{
+    id: string;
+    patient_name: string;
+    status: BookingStatus;
+    pickup_latitude: number;
+    pickup_longitude: number;
+    created_at: Date;
+  }>(
+    `SELECT id, patient_name, status, pickup_latitude, pickup_longitude, created_at
+       FROM bookings
+      WHERE phone = $1 AND status NOT IN ('completed', 'cancelled')
+      ORDER BY created_at`,
+    [phone],
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    patientName: r.patient_name,
+    status: r.status,
+    pickup: { latitude: r.pickup_latitude, longitude: r.pickup_longitude },
+    createdAt: r.created_at.toISOString(),
+  }));
 }

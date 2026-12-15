@@ -58,6 +58,7 @@ Assign and status changes arrive in M5. Every error uses one envelope:
 | ------ | --------------------------------------------------------------- |
 | 400    | `VALIDATION_ERROR`, `INVALID_ID`, `INVALID_QUERY`               |
 | 404    | `BOOKING_NOT_FOUND`, `HOSPITAL_NOT_FOUND`, `ROUTE_NOT_FOUND`    |
+| 409    | `POSSIBLE_DUPLICATE`                                            |
 | 413    | `PAYLOAD_TOO_LARGE` (body over 10 kb)                           |
 | 415    | `UNSUPPORTED_MEDIA_TYPE` (body is not JSON)                     |
 | 500    | `INTERNAL_ERROR` (generic message; details only in server logs) |
@@ -66,6 +67,15 @@ Validation rules for `POST /bookings`: name trimmed, 2–100 characters; phone i
 (optional `+91`/`0`, 10 digits starting 6–9, spaces and hyphens ignored) stored as
 `+91XXXXXXXXXX`; pickup inside Hyderabad (lat 17.20–17.65, lng 78.20–78.75); priority
 `critical | urgent | normal`; notes up to 500 characters; unknown keys rejected.
+
+**Duplicate check.** If the same phone number already has an _active_ booking (not completed or
+cancelled) whose pickup is within 200 m, `POST /bookings` answers `409 POSSIBLE_DUPLICATE` and
+lists the match(es) in `details.duplicates`. Resending with `"confirmNewIncident": true` creates it
+anyway (e.g. a second patient at the same accident). Both conditions are required, so another
+caller at the same spot, or the same caller booking elsewhere, is never flagged. The check warns
+instead of blocking, because refusing a real emergency costs far more than one extra booking.
+Creates for one phone number are serialised with a transaction-scoped advisory lock, so identical
+simultaneous requests cannot both get through.
 
 ## Layout
 
@@ -118,5 +128,8 @@ The setup refuses any database whose name does not end in `_test`.
 
 - **Bookings**: create (normalisation, history row), every validation rule, unknown hospital,
   list ordering, filters, pagination, get by id (400 / 404 / 200).
+- **Duplicates**: same phone within 200 m -> 409 with details; confirm override; same phone far
+  away, other phone same spot, finished earlier booking all allowed; 5 identical simultaneous
+  requests -> exactly one created (the test forces the race and fails without the lock).
 - **Catalog and HTTP**: ambulance and hospital lists and filters, health, 404 route, 413, 415,
   CORS, and a generic 500 that leaks nothing.

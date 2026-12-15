@@ -85,6 +85,8 @@ export interface CreateBookingRequest {
   hospitalId: string;
   priority: BookingPriority;
   notes?: string;
+  /** Create even if the caller already has an active booking within 200 m. */
+  confirmNewIncident?: boolean;
 }
 
 export const ERROR_CODES = [
@@ -94,6 +96,7 @@ export const ERROR_CODES = [
   'BOOKING_NOT_FOUND',
   'HOSPITAL_NOT_FOUND',
   'ROUTE_NOT_FOUND',
+  'POSSIBLE_DUPLICATE',
   'INVALID_TRANSITION',
   'USE_ASSIGN_ENDPOINT',
   'NO_AMBULANCE_AVAILABLE',

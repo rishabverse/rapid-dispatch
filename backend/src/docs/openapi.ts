@@ -99,7 +99,10 @@ export const openApiDocument = {
         summary: 'Create a booking',
         description:
           'Creates a booking in status `requested` with its first history row. ' +
-          'Assignment is a separate step. Get a `hospitalId` from `GET /hospitals`.',
+          'Assignment is a separate step. Get a `hospitalId` from `GET /hospitals`.\n\n' +
+          '**Duplicate check:** if the same phone already has an active booking within 200 m, ' +
+          'the API answers 409 `POSSIBLE_DUPLICATE` (try executing the example twice). ' +
+          'Send `"confirmNewIncident": true` to create anyway.',
         requestBody: {
           required: true,
           content: json(ref('CreateBookingRequest'), {
@@ -144,6 +147,30 @@ export const openApiDocument = {
           '404': errorResponse('Unknown hospital', {
             error: { code: 'HOSPITAL_NOT_FOUND', message: 'Hospital … does not exist.' },
           }),
+          '409': errorResponse(
+            'Possible duplicate: same phone has an active booking within 200 m. ' +
+              'Resend with confirmNewIncident: true to create anyway.',
+            {
+              error: {
+                code: 'POSSIBLE_DUPLICATE',
+                message:
+                  'This caller already has an active booking within 200 m. Resend with ' +
+                  '"confirmNewIncident": true if this is a different patient or incident.',
+                details: {
+                  duplicates: [
+                    {
+                      id: exampleBooking.id,
+                      patientName: 'Ravi Kumar',
+                      status: 'requested',
+                      pickup: { latitude: 17.4401, longitude: 78.3489 },
+                      createdAt: exampleBooking.createdAt,
+                      distanceMeters: 0,
+                    },
+                  ],
+                },
+              },
+            },
+          ),
           '413': errorResponse('Body over 10 kb', {
             error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large.' },
           }),
@@ -356,6 +383,13 @@ export const openApiDocument = {
           hospitalId: { ...uuid, description: 'An id from GET /hospitals.' },
           priority: { type: 'string', enum: [...BOOKING_PRIORITIES] },
           notes: nullable({ type: 'string', maxLength: 500 }),
+          confirmNewIncident: {
+            type: 'boolean',
+            default: false,
+            description:
+              'Set true to create even if this phone already has an active booking within ' +
+              '200 m (a genuine second patient or incident). Not stored.',
+          },
         },
       },
       Booking: {

@@ -15,9 +15,13 @@ async function create(overrides: Parameters<typeof bookingBody>[1] = {}): Promis
 describe('POST /bookings', () => {
   // T-20
   it('creates a requested booking with one history row', async () => {
-    const res = await ctx.api
-      .post('/bookings')
-      .send(bookingBody(hospitalId(), { patientName: '  Ravi Kumar ', priority: 'critical' }));
+    const res = await ctx.api.post('/bookings').send(
+      bookingBody(hospitalId(), {
+        patientName: '  Ravi Kumar ',
+        phone: '9876543210',
+        priority: 'critical',
+      }),
+    );
 
     expect(res.status).toBe(201);
     expect(res.headers.location).toBe(`/bookings/${res.body.id}`);
