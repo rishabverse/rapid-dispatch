@@ -1,7 +1,7 @@
 name: rapid-dispatch
 
-# M1: infrastructure only (Postgres + SQS on LocalStack).
-# api, worker and web services join in later milestones (scoping doc 10.1).
+# One command: `docker compose up --build`  ->  API on http://localhost:4000
+# worker (M6) and web (frontend) services join later (scoping doc 10.1).
 
 services:
   db:
@@ -43,6 +43,27 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
+      start_period: 10s
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgres://rd:rd@db:5432/rapiddispatch
+      PORT: '4000'
+      WEB_ORIGIN: http://localhost:5173
+      ETA_AVG_SPEED_KMH: '25'
+      ETA_ROAD_FACTOR: '1.4'
+    ports:
+      - '${API_PORT:-4000}:4000'
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4000/health >/dev/null || exit 1']
+      interval: 5s
+      timeout: 3s
+      retries: 20
       start_period: 10s
     restart: unless-stopped
 

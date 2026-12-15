@@ -32,7 +32,15 @@ to keep the two deployables fully separate.
 - Node.js 22.12+ (see `.nvmrc`; `nvm use`) and npm 10+
 - Docker with Compose v2
 
-## Infrastructure (Docker Compose)
+## Run everything (Docker Compose)
+
+```bash
+docker compose up --build        # db + localstack + api; API on http://localhost:4000
+curl localhost:4000/health
+```
+
+The API container applies migrations and the seed on start, so a fresh clone needs nothing else.
+For backend development, start only the infrastructure and run the API on the host:
 
 ```bash
 docker compose up -d --wait db localstack     # or: cd backend && npm run infra:up
@@ -42,9 +50,10 @@ docker compose up -d --wait db localstack     # or: cd backend && npm run infra:
 | ---------- | ---- | ------------------------------------------------------------------------------------------ |
 | db         | 5432 | Postgres 16. Databases `rapiddispatch` (dev) and `rapiddispatch_test` (integration tests). |
 | localstack | 4566 | SQS only. Queue `rapiddispatch-notifications` with DLQ `-dlq` after 3 failed receives.     |
+| api        | 4000 | REST API (`backend/Dockerfile`). Healthcheck on `/health`.                                 |
 
-Both services have healthchecks. LocalStack only reports healthy once the queue exists. Host
-ports can be changed with `DB_PORT` / `LOCALSTACK_PORT` in a repo-root `.env`. Reset all data
+All services have healthchecks. LocalStack only reports healthy once the queue exists. Host
+ports can be changed with `DB_PORT` / `LOCALSTACK_PORT` / `API_PORT` in a repo-root `.env`. Reset all data
 with `docker compose down -v`. The test database is created only when the data volume is first
 created.
 
