@@ -4,6 +4,7 @@ import { ConnectionBanner } from '../../components/ConnectionBanner';
 import { NoticeBar, type Notice } from '../../components/Notice';
 import { todayInIst } from '../../lib/format';
 import { useDebounced, useNow } from '../../lib/hooks';
+import { orderColumn } from '../../lib/order';
 import { BOARD_COLUMNS, STATUS_LABEL } from '../../lib/status';
 import type { Booking } from '../../types/api';
 import type { BookingPriority } from '../../types/enums';
@@ -158,8 +159,11 @@ function Columns({
     <div className="board">
       <div className="board__grid">
         {BOARD_COLUMNS.map((status) => {
-          // The API already sorts critical first, then oldest first.
-          const cards = bookings.filter((b) => b.status === status);
+          // Requested: critical first, then first come; other columns: newest change on top.
+          const cards = orderColumn(
+            status,
+            bookings.filter((b) => b.status === status),
+          );
           return (
             <section key={status} className="column" aria-labelledby={`col-${status}`}>
               <header className="column__head">
