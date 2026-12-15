@@ -1,0 +1,57 @@
+/* Design tokens from the RapidDispatch canvas. */
+:root {
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Space Grotesk', var(--font-sans);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --ink: #101828;
+  --ink-2: #344054;
+  --muted: #475467;
+  --muted-2: #667085;
+  --line: #e4e7ec;
+  --line-2: #d0d5dd;
+  --line-soft: #eaecf0;
+  --page: #f7f7f8;
+  --column: #eef0f3;
+  --surface: #ffffff;
+  --surface-2: #f9fafb;
+  --chip: #f2f4f7;
+
+  --brand: #d92d20;
+  --brand-ink: #b42318;
+  --brand-deep: #912018;
+  --brand-tint: #fef3f2;
+  --brand-line: #fda29b;
+  --brand-wash: #fffbfa;
+
+  --critical-bg: #fee4e2;
+  --critical-fg: #b42318;
+  --urgent-bg: #fef0c7;
+  --urgent-fg: #93370d;
+  --normal-bg: #f2f4f7;
+  --normal-fg: #344054;
+
+  --ok: #067647;
+  --ok-tint: #ecfdf3;
+  --ok-line: #abefc6;
+  --ok-ink: #05603a;
+  --ok-dot: #12b76a;
+  --warn-tint: #fffaeb;
+  --warn-line: #fedf89;
+  --warn-ink: #7a2e0e;
+
+  --st-requested: #667085;
+  --st-assigned: #2e90fa;
+  --st-en-route: #f79009;
+  --st-at-pickup: #7a5af8;
+  --st-to-hospital: #0e9384;
+  --st-completed: #12b76a;
+  --st-cancelled: #98a2b3;
+
+  --radius-sm: 8px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
+  --shadow-dialog: 0 24px 48px rgba(16, 24, 40, 0.25);
+  --shadow-toast: 0 12px 24px rgba(16, 24, 40, 0.18);
+}

@@ -17,7 +17,7 @@ container, the UI on Vercel).
 
 ```
 backend/     Node.js + Express + TypeScript API and notification worker  -> backend/README.md
-frontend/    React + Vite dispatcher UI (added later)
+frontend/    React + Vite dispatcher web app                            -> frontend/README.md
 infra/       LocalStack and Postgres init scripts used by docker-compose
 docs/        feature scoping document
 docker-compose.yml   runs everything locally with one command
@@ -35,11 +35,11 @@ to keep the two deployables fully separate.
 ## Run everything (Docker Compose)
 
 ```bash
-docker compose up --build        # db + localstack + api; API on http://localhost:4000
-curl localhost:4000/health
+docker compose up --build        # db + localstack + api + web
 ```
 
-API docs with "Try it out": **http://localhost:4000/docs** (Swagger UI).
+- Dispatcher app: **http://localhost:5173**
+- API docs with "Try it out": **http://localhost:4000/docs** (Swagger UI)
 
 The API container applies migrations and the seed on start, so a fresh clone needs nothing else.
 For backend development, start only the infrastructure and run the API on the host:
@@ -53,6 +53,7 @@ docker compose up -d --wait db localstack     # or: cd backend && npm run infra:
 | db         | 5432 | Postgres 16. Databases `rapiddispatch` (dev) and `rapiddispatch_test` (integration tests). |
 | localstack | 4566 | SQS only. Queue `rapiddispatch-notifications` with DLQ `-dlq` after 3 failed receives.     |
 | api        | 4000 | REST API (`backend/Dockerfile`). Healthcheck on `/health`.                                 |
+| web        | 5173 | Dispatcher app: static build served by nginx (`frontend/Dockerfile`), API URL baked in.    |
 
 All services have healthchecks. LocalStack only reports healthy once the queue exists. Host
 ports can be changed with `DB_PORT` / `LOCALSTACK_PORT` / `API_PORT` in a repo-root `.env`. Reset all data
@@ -70,3 +71,14 @@ npm test
 ```
 
 Details: [backend/README.md](backend/README.md).
+
+## Frontend quick start
+
+```bash
+cd frontend
+npm install
+npm run dev          # http://localhost:5173, uses the API on :4000
+npm test
+```
+
+Details: [frontend/README.md](frontend/README.md).
