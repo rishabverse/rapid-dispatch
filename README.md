@@ -55,6 +55,21 @@ npm run db:seed      # seed only
 - The database itself refuses a double assignment: the partial unique index
   `uq_one_active_booking_per_ambulance` allows only one active booking per ambulance.
 
+## Tests
+
+```bash
+npm test                                    # all tests (Vitest)
+npm run test:watch -w @rapid-dispatch/api   # re-run on change
+```
+
+Unit tests (`apps/api/test/unit`) need no infrastructure:
+
+- **State machine** (`stateMachine.test.ts`): all 49 from/to pairs against the 9 legal moves,
+  cancel rules, `nextStatus`, and the API rules (assign only via `/assign`, double click is a 409).
+- **Assignment** (`assignment.test.ts`): ALS for critical, BLS kept for non-critical, fallbacks,
+  no candidates, deterministic tie-break.
+- **Geo / ETA** (`geo.test.ts`): Haversine against a known distance, ETA rounding and minimum.
+
 ## Development
 
 ```bash
