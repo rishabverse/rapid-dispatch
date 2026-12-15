@@ -6,6 +6,8 @@ import { loadConfig } from './config/index.js';
 import { runMigrations } from './db/migrate.js';
 import { createPool } from './db/pool.js';
 import { seed } from './db/seed.js';
+import { InMemoryQueue } from './events/memoryQueue.js';
+import { createNotificationHandler } from './events/notificationHandler.js';
 
 const config = loadConfig();
 const pool = createPool(config.databaseUrl);
@@ -17,7 +19,11 @@ console.log(
     `seed: +${seeded.ambulancesInserted} ambulances, +${seeded.hospitalsInserted} hospitals`,
 );
 
-const app = createApp({ pool, webOrigins: config.webOrigins, eta: config.eta });
+// One process: the API also consumes its own events and logs the SMS.
+const events = new InMemoryQueue();
+events.start(createNotificationHandler());
+
+const app = createApp({ pool, webOrigins: config.webOrigins, eta: config.eta, events });
 const server = app.listen(config.port, (error) => {
   if (error) {
     console.error('[api] failed to start', error);

@@ -3,8 +3,10 @@ import { withTransaction } from '../../db/transaction.js';
 import { selectAmbulance } from '../../domain/assignment.js';
 import { DUPLICATE_RADIUS_METERS, findPossibleDuplicates } from '../../domain/duplicates.js';
 import { etaMinutes as estimateEta, type EtaOptions } from '../../domain/eta.js';
+import { bookingEvent, type NotificationEventType } from '../../domain/notifications.js';
 import { TRANSITIONS, checkStatusChange } from '../../domain/stateMachine.js';
 import { AppError, notFound } from '../../errors.js';
+import type { EventPublisher } from '../../events/queue.js';
 import type {
   AssignResponse,
   Assignment,
@@ -106,6 +108,32 @@ export async function listBookings(
   };
 }
 
+/**
+ * Publishes a patient-SMS event for a change that has already committed
+ * (D-09: never an SMS for a rolled-back assignment). A failed publish is
+ * logged and swallowed: the booking is correct and the dispatcher's action
+ * succeeded; only the SMS is lost. A transactional outbox would close that
+ * gap (scoping doc section 14).
+ */
+async function publishAfterCommit(
+  events: EventPublisher,
+  type: NotificationEventType,
+  booking: BookingDetail,
+): Promise<void> {
+  const status = type === 'booking.assigned' ? 'assigned' : 'completed';
+  const changedAt =
+    [...booking.history].reverse().find((h) => h.toStatus === status)?.changedAt ??
+    new Date().toISOString();
+  try {
+    await events.publish(bookingEvent(type, booking, changedAt));
+  } catch (err) {
+    console.error(
+      `[events] could not publish ${type} for booking ${booking.id}; the SMS is lost:`,
+      err instanceof Error ? err.message : err,
+    );
+  }
+}
+
 const ONE_ACTIVE_BOOKING_INDEX = 'uq_one_active_booking_per_ambulance';
 
 /** Postgres unique_violation on the "one active booking per ambulance" index. */
@@ -140,8 +168,9 @@ async function lockBookingOrThrow(client: PoolClient, id: string): Promise<Locke
 export async function assignBooking(
   pool: Pool,
   id: string,
-  eta: EtaOptions,
+  deps: { eta: EtaOptions; events: EventPublisher },
 ): Promise<AssignResponse> {
+  const { eta } = deps;
   let assignment: Assignment;
   try {
     assignment = await withTransaction(pool, async (client) => {
@@ -206,8 +235,9 @@ export async function assignBooking(
     throw err;
   }
 
-  // M6: publish booking.assigned here, after the commit.
-  return { ...(await getBooking(pool, id)), assignment };
+  const booking = await getBooking(pool, id);
+  await publishAfterCommit(deps.events, 'booking.assigned', booking);
+  return { ...booking, assignment };
 }
 
 /**
@@ -219,8 +249,9 @@ export async function changeBookingStatus(
   pool: Pool,
   id: string,
   change: { status: BookingStatus; reason: string | null },
+  deps: { events: EventPublisher },
 ): Promise<BookingDetail> {
-  await withTransaction(pool, async (client) => {
+  const publishesCompleted = await withTransaction(pool, async (client) => {
     const booking = await lockBookingOrThrow(client, id);
     const check = checkStatusChange(booking.status, change.status);
     if (!check.ok) {
@@ -248,8 +279,10 @@ export async function changeBookingStatus(
       ambulanceId: booking.ambulanceId,
       reason: change.reason,
     });
+    return check.publishesCompleted;
   });
 
-  // M6: publish booking.completed here (after the commit) when check.publishesCompleted.
-  return getBooking(pool, id);
+  const booking = await getBooking(pool, id);
+  if (publishesCompleted) await publishAfterCommit(deps.events, 'booking.completed', booking);
+  return booking;
 }

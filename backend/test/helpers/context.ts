@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
 import { createApp } from '../../src/app.js';
+import { InMemoryQueue } from '../../src/events/memoryQueue.js';
 import type { CreateBookingRequest, Hospital } from '../../src/types/api.js';
 import { createTestPool, resetDatabase } from './testDb.js';
 
@@ -12,6 +13,8 @@ export interface TestContext {
   api: ReturnType<typeof request>;
   /** Seeded hospitals, sorted by name (refreshed before each test). */
   hospitals: Hospital[];
+  /** The queue the app publishes to; replaced (emptied) before each test. */
+  events: InMemoryQueue;
 }
 
 /**
@@ -23,10 +26,17 @@ export function useTestContext(): TestContext {
 
   beforeAll(() => {
     ctx.pool = createTestPool();
-    ctx.api = request(createApp({ pool: ctx.pool, webOrigins: [WEB_ORIGIN], logRequests: false }));
+    // The app publishes through this indirection, so each test gets a fresh queue.
+    const events = {
+      publish: (e: Parameters<InMemoryQueue['publish']>[0]) => ctx.events.publish(e),
+    };
+    ctx.api = request(
+      createApp({ pool: ctx.pool, webOrigins: [WEB_ORIGIN], logRequests: false, events }),
+    );
   });
 
   beforeEach(async () => {
+    ctx.events = new InMemoryQueue();
     await resetDatabase(ctx.pool);
     ctx.hospitals = (await ctx.api.get('/hospitals')).body.data;
   });
