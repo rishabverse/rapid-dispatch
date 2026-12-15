@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AmbulanceType, BookingPriority } from '@rapid-dispatch/shared';
+import type { AmbulanceType, BookingPriority } from '../../src/types/enums.js';
 import { selectAmbulance, type AmbulanceCandidate } from '../../src/domain/assignment.js';
 
 /** Pickup in central Hyderabad. */

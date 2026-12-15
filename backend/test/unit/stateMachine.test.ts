@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { BOOKING_STATUSES, type BookingStatus } from '../../src/types/enums.js';
 import {
-  BOOKING_STATUSES,
   canTransition,
+  checkStatusChange,
   isCancellable,
   nextStatus,
-  type BookingStatus,
-} from '@rapid-dispatch/shared';
-import { checkStatusChange } from '../../src/domain/stateMachine.js';
+} from '../../src/domain/stateMachine.js';
 
 /** The 9 legal moves from scoping doc 5.1, written out independently of TRANSITIONS. */
 const LEGAL: ReadonlyArray<[BookingStatus, BookingStatus]> = [
@@ -27,7 +26,7 @@ const ALL_PAIRS = BOOKING_STATUSES.flatMap((from) =>
   BOOKING_STATUSES.map((to) => [from, to] as const),
 );
 
-describe('canTransition (shared table)', () => {
+describe('canTransition', () => {
   // T-01
   it.each(ALL_PAIRS)('%s -> %s matches the legal list', (from, to) => {
     expect(canTransition(from, to)).toBe(isLegal(from, to));

@@ -1,4 +1,4 @@
-import type { AmbulanceType } from '@rapid-dispatch/shared';
+import type { AmbulanceType } from '../types/enums.js';
 
 /** Fictional fleet spread around Hyderabad (scoping doc 4.6): 5 ALS, 7 BLS. */
 export interface SeedAmbulance {

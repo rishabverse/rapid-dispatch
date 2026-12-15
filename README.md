@@ -11,12 +11,21 @@ The design, decisions and build plan are in
 
 ## Repository layout
 
+One repository, two independent projects. Each has its own `package.json`, lockfile, tooling,
+Dockerfile and README, so each can be built, tested and deployed on its own (e.g. the API as a
+container, the UI on Vercel).
+
 ```
-apps/            api (Express) and web (React + Vite), added in later milestones
-packages/shared  enums and types shared by API and UI
-infra/           LocalStack and Postgres init scripts
-docs/            feature scoping document
+backend/     Node.js + Express + TypeScript API and notification worker  -> backend/README.md
+frontend/    React + Vite dispatcher UI (added later)
+infra/       LocalStack and Postgres init scripts used by docker-compose
+docs/        feature scoping document
+docker-compose.yml   runs everything locally with one command
 ```
+
+The frontend does not import backend code. It keeps its own copy of the API types, mirrored
+from `backend/src/types/`. This replaces the npm-workspaces monorepo in the scoping doc (D-12),
+to keep the two deployables fully separate.
 
 ## Prerequisites
 
@@ -26,8 +35,7 @@ docs/            feature scoping document
 ## Infrastructure (Docker Compose)
 
 ```bash
-cp .env.example .env
-npm run infra:up     # docker compose up -d --wait db localstack
+docker compose up -d --wait db localstack     # or: cd backend && npm run infra:up
 ```
 
 | Service    | Port | Notes                                                                                      |
@@ -35,46 +43,19 @@ npm run infra:up     # docker compose up -d --wait db localstack
 | db         | 5432 | Postgres 16. Databases `rapiddispatch` (dev) and `rapiddispatch_test` (integration tests). |
 | localstack | 4566 | SQS only. Queue `rapiddispatch-notifications` with DLQ `-dlq` after 3 failed receives.     |
 
-Both services have healthchecks. LocalStack only reports healthy once the queue exists.
-Host ports can be changed with `DB_PORT` / `LOCALSTACK_PORT`. Reset all data with
-`docker compose down -v`. The test database is created only when the data volume is first created.
+Both services have healthchecks. LocalStack only reports healthy once the queue exists. Host
+ports can be changed with `DB_PORT` / `LOCALSTACK_PORT` in a repo-root `.env`. Reset all data
+with `docker compose down -v`. The test database is created only when the data volume is first
+created.
 
-## Database
-
-```bash
-npm run db:setup     # apply pending migrations, then seed (both idempotent)
-npm run db:migrate   # migrations only
-npm run db:seed      # seed only
-```
-
-- Migrations are plain SQL in `apps/api/migrations/`, applied in filename order by a small
-  runner (`apps/api/src/db/migrate.ts`): one transaction per file, recorded in
-  `schema_migrations`, with an advisory lock so two processes never migrate at once.
-- Seed: 12 fictional ambulances around Hyderabad (5 ALS, 7 BLS) and 6 fictional hospitals.
-  Existing rows are left untouched, so re-seeding never resets a busy ambulance.
-- The database itself refuses a double assignment: the partial unique index
-  `uq_one_active_booking_per_ambulance` allows only one active booking per ambulance.
-
-## Tests
+## Backend quick start
 
 ```bash
-npm test                                    # all tests (Vitest)
-npm run test:watch -w @rapid-dispatch/api   # re-run on change
-```
-
-Unit tests (`apps/api/test/unit`) need no infrastructure:
-
-- **State machine** (`stateMachine.test.ts`): all 49 from/to pairs against the 9 legal moves,
-  cancel rules, `nextStatus`, and the API rules (assign only via `/assign`, double click is a 409).
-- **Assignment** (`assignment.test.ts`): ALS for critical, BLS kept for non-critical, fallbacks,
-  no candidates, deterministic tie-break.
-- **Geo / ETA** (`geo.test.ts`): Haversine against a known distance, ETA rounding and minimum.
-
-## Development
-
-```bash
+cd backend
+cp .env.example .env
 npm install
-npm run build        # builds packages/shared
-npm run typecheck    # tsc --noEmit in every workspace (strict mode)
-npm run lint
+npm run db:setup     # migrations + seed
+npm test
 ```
+
+Details: [backend/README.md](backend/README.md).

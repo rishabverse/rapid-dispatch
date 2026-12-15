@@ -1,6 +1,6 @@
 /**
- * Enumerations shared by the API (zod schemas, SQL enums) and the UI (dropdowns, badges).
- * Mirrors the Postgres ENUM types; see FEATURE_SCOPING section 4.1.
+ * Enumerations used by the API (zod schemas, SQL enums). The frontend mirrors them.
+ * Must match the Postgres ENUM types in migrations/ (scoping doc 4.1).
  */
 
 export const AMBULANCE_TYPES = ['BLS', 'ALS'] as const;

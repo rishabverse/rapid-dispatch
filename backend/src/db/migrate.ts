@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { Pool } from 'pg';
 
-/** apps/api/migrations: the same relative path from src/db and dist/db. */
+/** backend/migrations: the same relative path from src/db and dist/db. */
 const MIGRATIONS_DIR = fileURLToPath(new URL('../../migrations', import.meta.url));
 
 /** Arbitrary constant so two processes starting together never migrate at once. */

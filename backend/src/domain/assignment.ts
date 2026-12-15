@@ -1,4 +1,4 @@
-import type { AmbulanceType, BookingPriority } from '@rapid-dispatch/shared';
+import type { AmbulanceType, BookingPriority } from '../types/enums.js';
 import { haversineKm, type LatLng } from './geo.js';
 
 /** An available ambulance, as read (and locked) by the assign transaction. */

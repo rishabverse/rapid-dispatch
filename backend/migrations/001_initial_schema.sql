@@ -1,5 +1,5 @@
 -- RapidDispatch initial schema (scoping doc section 4).
--- Enum values must match packages/shared/src/enums.ts.
+-- Enum values must match src/types/enums.ts.
 
 CREATE TYPE ambulance_type   AS ENUM ('BLS', 'ALS');
 CREATE TYPE ambulance_status AS ENUM ('available', 'busy');

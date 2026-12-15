@@ -1,9 +1,9 @@
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 
-// Load the repo-root .env for host runs. Same relative depth from src/ and dist/.
+// Load backend/.env for host runs. Same relative depth from src/ and dist/.
 // Real environment variables (e.g. from Docker Compose) always win over the file.
-dotenv.config({ path: fileURLToPath(new URL('../../../../.env', import.meta.url)) });
+dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)) });
 
 function required(name: string): string {
   const value = process.env[name];
