@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
-import type { Ambulance, Booking } from '../../types/api';
+import { Link } from 'react-router';
+import { formatMinutes } from '../../lib/format';
+import type { Ambulance, Booking, DailySummary } from '../../types/api';
 
 function Kpi({ label, children, tone }: { label: string; children: ReactNode; tone?: 'alert' }) {
   return (
@@ -10,15 +12,20 @@ function Kpi({ label, children, tone }: { label: string; children: ReactNode; to
   );
 }
 
-/** The four numbers above the board, from the unfiltered board data and the fleet. */
+/**
+ * The four numbers above the board: three from the unfiltered board data and
+ * the fleet, the fourth from today's daily summary.
+ */
 export function KpiStrip({
   bookings,
   total,
   ambulances,
+  today,
 }: {
   bookings: Booking[] | undefined;
   total: number | undefined;
   ambulances: Ambulance[] | undefined;
+  today: DailySummary | undefined;
 }) {
   const criticalWaiting = bookings?.filter(
     (b) => b.priority === 'critical' && b.status === 'requested',
@@ -43,8 +50,13 @@ export function KpiStrip({
       </Kpi>
       <div className="kpi">
         <div className="kpi__label">Avg requested → at pickup, today</div>
-        <div className="kpi__value">{dash}</div>
-        <div className="kpi__note">from GET /summary (M8)</div>
+        <div className="kpi__value">{today ? formatMinutes(today.avgMinutesToPickup) : dash}</div>
+        {today && (
+          <div className="kpi__note">
+            {today.pickupSample} of {today.totalBookings} reached pickup ·{' '}
+            <Link to="/summary">Daily summary</Link>
+          </div>
+        )}
       </div>
     </section>
   );

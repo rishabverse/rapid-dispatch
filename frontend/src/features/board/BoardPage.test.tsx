@@ -8,6 +8,7 @@ import {
   on,
   page,
   renderWithProviders,
+  summaryHandler,
 } from '../../test/utils';
 import { BoardPage } from './BoardPage';
 
@@ -37,6 +38,7 @@ describe('BoardPage', () => {
     mockApi(
       on('GET', '/bookings', () => ({ body: page(bookings) })),
       on('GET', '/ambulances', () => ({ body: { data: fleet } })),
+      summaryHandler({ totalBookings: 12, pickupSample: 8, avgMinutesToPickup: 10.3 }),
     );
 
     renderWithProviders(<BoardPage />);
@@ -62,12 +64,19 @@ describe('BoardPage', () => {
     expect(within(kpis).getByText('Ambulances available').nextSibling).toHaveTextContent(
       '2 / 3 · 1 ALS',
     );
+    const avg = await within(kpis).findByText('10.3 min');
+    expect(avg.nextSibling).toHaveTextContent('8 of 12 reached pickup · Daily summary');
+    expect(within(kpis).getByRole('link', { name: 'Daily summary' })).toHaveAttribute(
+      'href',
+      '/summary',
+    );
   });
 
   it('asks the API for active bookings, then searches and filters on the server', async () => {
     const calls = mockApi(
       on('GET', '/bookings', () => ({ body: page([makeBooking({ patientName: 'Ravi Kumar' })]) })),
       on('GET', '/ambulances', () => ({ body: { data: fleet } })),
+      summaryHandler(),
     );
     const user = userEvent.setup();
     renderWithProviders(<BoardPage />);
@@ -98,6 +107,7 @@ describe('BoardPage', () => {
     mockApi(
       on('GET', '/bookings', () => ({ body: page([]) })),
       on('GET', '/ambulances', () => ({ body: { data: fleet } })),
+      summaryHandler(),
     );
     renderWithProviders(<BoardPage />);
     expect(await screen.findByRole('heading', { name: 'All clear' })).toBeInTheDocument();

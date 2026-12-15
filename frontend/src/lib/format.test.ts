@@ -3,10 +3,15 @@ import {
   formatAgo,
   formatCoords,
   formatDateTime,
+  formatDay,
+  formatMinutes,
   formatPhone,
   formatTime,
+  isIsoDate,
   minutesSince,
+  shiftDay,
   shortId,
+  todayInIst,
 } from './format';
 import { isCancellable, NEXT_STATUS } from './status';
 
@@ -41,6 +46,25 @@ describe('format', () => {
   it('shows times in IST whatever the browser zone', () => {
     expect(formatTime('2026-12-15T04:33:01Z')).toBe('10:03:01');
     expect(formatDateTime('2026-12-15T04:32:14Z')).toBe('15 Dec 2026, 10:02');
+  });
+
+  it('works out the IST calendar day, which turns over at 18:30 UTC', () => {
+    expect(todayInIst(Date.parse('2026-12-14T18:29:00Z'))).toBe('2026-12-14');
+    expect(todayInIst(Date.parse('2026-12-14T18:31:00Z'))).toBe('2026-12-15');
+  });
+
+  it('validates, steps and formats calendar days', () => {
+    expect(isIsoDate('2026-12-14')).toBe(true);
+    expect(isIsoDate('2028-02-29')).toBe(true);
+    expect(isIsoDate('2026-02-30')).toBe(false);
+    expect(isIsoDate('14-12-2026')).toBe(false);
+    expect(isIsoDate('')).toBe(false);
+    expect(shiftDay('2026-03-01', -1)).toBe('2026-02-28');
+    expect(shiftDay('2026-12-31', 1)).toBe('2027-01-01');
+    expect(formatDay('2026-12-14')).toBe('Mon, 14 Dec 2026');
+    expect(formatDay('2026-12-14', { weekday: false })).toBe('14 Dec 2026');
+    expect(formatMinutes(10.3)).toBe('10.3 min');
+    expect(formatMinutes(null)).toBe('—');
   });
 });
 

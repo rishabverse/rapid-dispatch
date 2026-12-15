@@ -10,6 +10,7 @@ import { ambulanceRoutes } from './modules/ambulances/ambulances.routes.js';
 import { bookingRoutes } from './modules/bookings/bookings.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { hospitalRoutes } from './modules/hospitals/hospitals.routes.js';
+import { reportRoutes } from './modules/reports/reports.routes.js';
 
 export interface AppDeps {
   pool: Pool;
@@ -39,6 +40,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(bookingRoutes(deps.pool, { eta: deps.eta ?? DEFAULT_ETA_OPTIONS }));
   app.use(ambulanceRoutes(deps.pool));
   app.use(hospitalRoutes(deps.pool));
+  app.use(reportRoutes(deps.pool));
 
   app.use(routeNotFound);
   app.use(errorHandler);

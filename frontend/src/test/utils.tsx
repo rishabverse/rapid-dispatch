@@ -3,7 +3,7 @@ import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
-import type { Ambulance, Booking, BookingDetail, Hospital } from '../types/api';
+import type { Ambulance, Booking, BookingDetail, DailySummary, Hospital } from '../types/api';
 
 /**
  * Renders `ui` as the route `path` (starting at `initialPath`, default `path`)
@@ -141,4 +141,38 @@ export function makeAmbulance(overrides: Partial<Ambulance> = {}): Ambulance {
 
 export function page<T>(data: T[]) {
   return { data, pagination: { page: 1, pageSize: 100, total: data.length, totalPages: 1 } };
+}
+
+/** A daily summary; by default an empty day, dated by the request when served by summaryHandler. */
+export function makeSummary(overrides: Partial<DailySummary> = {}): DailySummary {
+  return {
+    date: '2026-12-14',
+    timezone: 'Asia/Kolkata',
+    totalBookings: 0,
+    byStatus: {
+      requested: 0,
+      assigned: 0,
+      en_route: 0,
+      at_pickup: 0,
+      to_hospital: 0,
+      completed: 0,
+      cancelled: 0,
+    },
+    byPriority: (['critical', 'urgent', 'normal'] as const).map((priority) => ({
+      priority,
+      bookings: 0,
+      avgMinutesToPickup: null,
+      pickupSample: 0,
+    })),
+    avgMinutesToPickup: null,
+    pickupSample: 0,
+    ...overrides,
+  };
+}
+
+/** GET /reports/daily-summary answering `summary` for whatever day was asked. */
+export function summaryHandler(summary: Partial<DailySummary> = {}) {
+  return on('GET', '/reports/daily-summary', (call) => ({
+    body: makeSummary({ date: call.url.searchParams.get('date') ?? undefined, ...summary }),
+  }));
 }

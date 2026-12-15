@@ -74,6 +74,7 @@ export const openApiDocument = {
   tags: [
     { name: 'Bookings', description: 'Create, list and track bookings' },
     { name: 'Fleet', description: 'Ambulances and hospitals' },
+    { name: 'Reports', description: 'Daily figures for the control room' },
     { name: 'System' },
   ],
   paths: {
@@ -400,6 +401,60 @@ export const openApiDocument = {
         },
       },
     },
+    '/reports/daily-summary': {
+      get: {
+        tags: ['Reports'],
+        summary: 'Daily summary',
+        description:
+          'Bookings created on one IST calendar day: how many are in each status now, per ' +
+          'priority, and the average minutes from `requested` to the first `at_pickup` (from ' +
+          'the status history). `pickupSample` says how many bookings that average covers; ' +
+          'bookings that never reached pickup are left out, and the average is `null` without any.',
+        parameters: [
+          {
+            name: 'date',
+            in: 'query',
+            required: false,
+            description: 'IST calendar day as YYYY-MM-DD. Default: today (IST). Not in the future.',
+            schema: { type: 'string', format: 'date' },
+            example: '2026-12-16',
+          },
+        ],
+        responses: {
+          '200': {
+            description: 'The day in figures',
+            content: json(ref('DailySummary'), {
+              date: '2026-12-16',
+              timezone: 'Asia/Kolkata',
+              totalBookings: 38,
+              byStatus: {
+                requested: 2,
+                assigned: 2,
+                en_route: 1,
+                at_pickup: 1,
+                to_hospital: 3,
+                completed: 26,
+                cancelled: 3,
+              },
+              byPriority: [
+                { priority: 'critical', bookings: 9, avgMinutesToPickup: 8.1, pickupSample: 8 },
+                { priority: 'urgent', bookings: 14, avgMinutesToPickup: 10.7, pickupSample: 12 },
+                { priority: 'normal', bookings: 15, avgMinutesToPickup: 13.8, pickupSample: 11 },
+              ],
+              avgMinutesToPickup: 11.1,
+              pickupSample: 31,
+            }),
+          },
+          '400': errorResponse('Bad or future date', {
+            error: {
+              code: 'INVALID_QUERY',
+              message: 'Query parameters are invalid.',
+              details: { fields: { date: 'date must be a real calendar date' } },
+            },
+          }),
+        },
+      },
+    },
   },
   components: {
     schemas: {
@@ -415,6 +470,43 @@ export const openApiDocument = {
         type: 'object',
         required: ['id', 'name'],
         properties: { id: uuid, name: { type: 'string' } },
+      },
+      DailySummary: {
+        type: 'object',
+        required: [
+          'date',
+          'timezone',
+          'totalBookings',
+          'byStatus',
+          'byPriority',
+          'avgMinutesToPickup',
+          'pickupSample',
+        ],
+        properties: {
+          date: { type: 'string', format: 'date' },
+          timezone: { type: 'string', const: 'Asia/Kolkata' },
+          totalBookings: { type: 'integer' },
+          byStatus: {
+            type: 'object',
+            required: [...BOOKING_STATUSES],
+            properties: Object.fromEntries(BOOKING_STATUSES.map((s) => [s, { type: 'integer' }])),
+          },
+          byPriority: {
+            type: 'array',
+            items: {
+              type: 'object',
+              required: ['priority', 'bookings', 'avgMinutesToPickup', 'pickupSample'],
+              properties: {
+                priority: { type: 'string', enum: [...BOOKING_PRIORITIES] },
+                bookings: { type: 'integer' },
+                avgMinutesToPickup: nullable({ type: 'number' }),
+                pickupSample: { type: 'integer' },
+              },
+            },
+          },
+          avgMinutesToPickup: nullable({ type: 'number' }),
+          pickupSample: { type: 'integer' },
+        },
       },
       Hospital: {
         type: 'object',

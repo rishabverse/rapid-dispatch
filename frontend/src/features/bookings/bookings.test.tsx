@@ -11,6 +11,7 @@ import {
   on,
   page,
   renderWithProviders,
+  summaryHandler,
 } from '../../test/utils';
 import { BoardPage } from '../board/BoardPage';
 
@@ -39,6 +40,7 @@ describe('card actions', () => {
     mockApi(
       on('GET', '/bookings', () => ({ body: page(bookings) })),
       fleetHandler,
+      summaryHandler(),
     );
     renderWithProviders(<BoardPage />);
     await screen.findByText('Asha');
@@ -61,6 +63,7 @@ describe('card actions', () => {
     const calls = mockApi(
       on('GET', '/bookings', () => ({ body: page([booking]) })),
       fleetHandler,
+      summaryHandler(),
       on('POST', `/bookings/${booking.id}/assign`, () => ({
         body: {
           ...detailOf({ ...booking, status: 'assigned', ambulance }),
@@ -103,6 +106,7 @@ describe('card actions', () => {
     mockApi(
       on('GET', '/bookings', () => ({ body: page([booking]) })),
       fleetHandler,
+      summaryHandler(),
       on('POST', `/bookings/${booking.id}/assign`, () => ({
         status: 409,
         body: { error: { code: 'NO_AMBULANCE_AVAILABLE', message: 'No ambulance is available.' } },
@@ -122,6 +126,7 @@ describe('card actions', () => {
     const calls = mockApi(
       on('GET', '/bookings', () => ({ body: page([booking]) })),
       fleetHandler,
+      summaryHandler(),
       on('PATCH', `/bookings/${booking.id}/status`, () => ({
         body: detailOf({ ...booking, status: 'en_route' }),
       })),
@@ -139,6 +144,7 @@ describe('card actions', () => {
     const calls = mockApi(
       on('GET', '/bookings', () => ({ body: page([booking]) })),
       fleetHandler,
+      summaryHandler(),
       on('PATCH', `/bookings/${booking.id}/status`, () => ({
         body: detailOf({ ...booking, status: 'cancelled' }),
       })),
@@ -181,6 +187,7 @@ describe('new booking form', () => {
     return mockApi(
       on('GET', '/bookings', () => ({ body: page([]) })),
       fleetHandler,
+      summaryHandler(),
       on('GET', '/hospitals', () => ({ body: { data: hospitals } })),
       on('POST', '/bookings', () => createResponses[Math.min(n++, createResponses.length - 1)]!),
       (call) =>

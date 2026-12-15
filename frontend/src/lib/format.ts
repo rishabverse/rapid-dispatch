@@ -43,6 +43,41 @@ export function formatTime(iso: string | number): string {
   }).format(new Date(iso));
 }
 
+/** Today's IST calendar day as YYYY-MM-DD, the day the summary report counts in. */
+export function todayInIst(now: number = Date.now()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: IST }).format(new Date(now));
+}
+
+/** True for a real YYYY-MM-DD calendar date. */
+export function isIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(value);
+}
+
+/** YYYY-MM-DD moved by `days` calendar days. */
+export function shiftDay(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** "Mon, 14 Dec 2026" for a YYYY-MM-DD calendar day (no zone shift). */
+export function formatDay(date: string, { weekday = true } = {}): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'UTC',
+    weekday: weekday ? 'short' : undefined,
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(`${date}T00:00:00Z`));
+}
+
+/** "10.3 min", or "—" when nothing reached pickup. */
+export function formatMinutes(minutes: number | null): string {
+  return minutes === null ? '—' : `${minutes} min`;
+}
+
 /** "15 Dec 2026, 10:02" in IST. */
 export function formatDateTime(iso: string): string {
   return new Intl.DateTimeFormat('en-GB', {
