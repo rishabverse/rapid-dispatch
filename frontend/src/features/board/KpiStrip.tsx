@@ -3,12 +3,24 @@ import { Link } from 'react-router';
 import { formatMinutes } from '../../lib/format';
 import { waitState } from '../../lib/wait';
 import type { Ambulance, Booking, DailySummary } from '../../types/api';
+import { WAIT_TARGET_MINUTES } from '../../types/enums';
 
-function Kpi({ label, children, tone }: { label: string; children: ReactNode; tone?: 'alert' }) {
+function Kpi({
+  label,
+  children,
+  tone,
+  note,
+}: {
+  label: string;
+  children: ReactNode;
+  tone?: 'alert';
+  note?: ReactNode;
+}) {
   return (
     <div className="kpi">
       <div className="kpi__label">{label}</div>
       <div className={`kpi__value${tone === 'alert' ? ' kpi__value--alert' : ''}`}>{children}</div>
+      {note && <div className="kpi__note">{note}</div>}
     </div>
   );
 }
@@ -72,7 +84,11 @@ export function KpiStrip({
       <Kpi label="Critical, waiting for ambulance" tone="alert">
         {criticalWaiting ?? dash}
       </Kpi>
-      <Kpi label="Over target wait" tone={overdue ? 'alert' : undefined}>
+      <Kpi
+        label="Over target wait"
+        tone={overdue ? 'alert' : undefined}
+        note={`Requests still without an ambulance after ${WAIT_TARGET_MINUTES.critical} min (critical), ${WAIT_TARGET_MINUTES.urgent} min (urgent) or ${WAIT_TARGET_MINUTES.normal} min (normal)`}
+      >
         {overdue ?? dash}
       </Kpi>
       <FleetKpi ambulances={ambulances} />

@@ -230,8 +230,16 @@
   gap: 4px 8px;
 }
 
-.card__id {
-  color: var(--ink-2);
+.card__details {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.card__details:hover {
+  color: var(--brand);
 }
 
 .card__age {

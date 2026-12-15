@@ -28,8 +28,13 @@ export function BookingCard({
     >
       <div className="card__top">
         <PriorityBadge priority={b.priority} />
-        <Link to={`/bookings/${b.id}`} className="mono card__id">
-          {shortId(b.id)}
+        <Link
+          to={`/bookings/${b.id}`}
+          className="card__details"
+          aria-label={`Details for ${b.patientName}`}
+          title={`Booking ${shortId(b.id)}`}
+        >
+          Details
         </Link>
         <span className="card__age">{formatAgo(minutesSince(b.createdAt, now))}</span>
       </div>

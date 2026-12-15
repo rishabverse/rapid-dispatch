@@ -133,7 +133,14 @@ describe('BoardPage', () => {
     expect(ok).not.toHaveTextContent(/target|auto-assigns/);
 
     const kpis = screen.getByRole('region', { name: 'Summary' });
-    expect(within(kpis).getByText('Over target wait').nextSibling).toHaveTextContent('1');
+    const overdueKpi = within(kpis).getByText('Over target wait').parentElement!;
+    expect(overdueKpi).toHaveTextContent(
+      'Over target wait1Requests still without an ambulance after 2 min (critical), 5 min (urgent) or 10 min (normal)',
+    );
+
+    const details = within(card).getByRole('link', { name: 'Details for Ravi Kumar' });
+    expect(details).toHaveTextContent('Details');
+    expect(details).toHaveAttribute('href', `/bookings/${late.id}`);
   });
 
   it('turns the fleet number red and explains it when every ambulance is out', async () => {
