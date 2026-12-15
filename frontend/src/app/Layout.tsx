@@ -34,6 +34,12 @@ export function Layout({ status }: { status?: ReactNode }) {
         </nav>
         <div className="topbar__spacer" />
         {status}
+        <Link to="/?new=1" className="btn btn--primary">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 3v10M3 8h10" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+          New booking
+        </Link>
       </header>
       <Outlet />
     </>

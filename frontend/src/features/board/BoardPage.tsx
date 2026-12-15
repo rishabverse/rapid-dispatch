@@ -1,10 +1,16 @@
-import { useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
 import { ApiError } from '../../api/client';
+import { NoticeBar, type Notice } from '../../components/Notice';
 import { formatTime } from '../../lib/format';
 import { useDebounced, useNow } from '../../lib/hooks';
 import { BOARD_COLUMNS, STATUS_LABEL } from '../../lib/status';
 import type { Booking } from '../../types/api';
 import type { BookingPriority } from '../../types/enums';
+import { BookingActions } from '../bookings/BookingActions';
+import { CancelDialog } from '../bookings/CancelDialog';
+import { NewBookingDialog } from '../bookings/NewBookingDialog';
+import '../bookings/bookings.css';
 import { BookingCard } from './BookingCard';
 import { KpiStrip } from './KpiStrip';
 import { BOARD_PAGE_SIZE, useActiveBookings, useAmbulances } from './queries';
@@ -24,6 +30,20 @@ export function BoardPage() {
   const q = useDebounced(search.trim(), 300);
   const filtered = priority !== 'all' || q !== '';
   const now = useNow();
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const dismissNotice = useCallback(() => setNotice(null), []);
+  const [cancelling, setCancelling] = useState<Booking | null>(null);
+  // The top bar's "New booking" links to /?new=1, so it works from any page.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const creating = searchParams.get('new') === '1';
+  const closeCreate = () =>
+    setSearchParams(
+      (params) => {
+        params.delete('new');
+        return params;
+      },
+      { replace: true },
+    );
 
   // Unfiltered board: KPIs, live dot, connection state. Same key as LiveIndicator.
   const all = useActiveBookings();
@@ -89,6 +109,8 @@ export function BoardPage() {
         </div>
       )}
 
+      {notice && <NoticeBar notice={notice} onDismiss={dismissNotice} />}
+
       {total !== undefined && total > BOARD_PAGE_SIZE && (
         <p className="board__note">
           Showing the first {BOARD_PAGE_SIZE} of {total} active bookings, most urgent first.
@@ -104,14 +126,42 @@ export function BoardPage() {
           {bookings.length === 0 && (
             <p className="board__note">No active bookings match these filters.</p>
           )}
-          <Columns bookings={bookings} now={now} />
+          <Columns
+            bookings={bookings}
+            now={now}
+            renderActions={(b) => (
+              <BookingActions
+                booking={b}
+                disabled={all.isError}
+                onNotice={setNotice}
+                onCancel={setCancelling}
+              />
+            )}
+          />
         </>
+      )}
+
+      {creating && <NewBookingDialog onClose={closeCreate} onNotice={setNotice} />}
+      {cancelling && (
+        <CancelDialog
+          booking={cancelling}
+          onClose={() => setCancelling(null)}
+          onNotice={setNotice}
+        />
       )}
     </main>
   );
 }
 
-function Columns({ bookings, now }: { bookings: Booking[]; now: number }) {
+function Columns({
+  bookings,
+  now,
+  renderActions,
+}: {
+  bookings: Booking[];
+  now: number;
+  renderActions: (booking: Booking) => ReactNode;
+}) {
   return (
     <div className="board">
       <div className="board__grid">
@@ -129,7 +179,7 @@ function Columns({ bookings, now }: { bookings: Booking[]; now: number }) {
                 <span className="column__count">{cards.length}</span>
               </header>
               {cards.map((b) => (
-                <BookingCard key={b.id} booking={b} now={now} />
+                <BookingCard key={b.id} booking={b} now={now} actions={renderActions(b)} />
               ))}
             </section>
           );
