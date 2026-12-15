@@ -122,7 +122,7 @@ export function makeBooking(overrides: Partial<Booking> = {}): Booking {
 }
 
 export function detailOf(booking: Booking, history: BookingDetail['history'] = []): BookingDetail {
-  return { ...booking, history };
+  return { ...booking, history, notifications: [] };
 }
 
 export function makeAmbulance(overrides: Partial<Ambulance> = {}): Ambulance {

@@ -1,4 +1,4 @@
-import type { Booking } from '../types/api.js';
+import type { Booking, PatientNotification, StatusHistoryEntry } from '../types/api.js';
 import type { AmbulanceType, BookingPriority } from '../types/enums.js';
 
 /**
@@ -62,6 +62,30 @@ export function bookingEvent(
       etaMinutes: type === 'booking.assigned' ? booking.etaMinutes : null,
     },
   };
+}
+
+/** The status change that triggers each event. */
+const TRIGGER: Record<NotificationEventType, StatusHistoryEntry['toStatus']> = {
+  'booking.assigned': 'assigned',
+  'booking.completed': 'completed',
+};
+
+/**
+ * The SMS this booking's history has triggered, oldest first: the same event
+ * the service published after each change, through the same template. A
+ * booking is assigned at most once, so its current ambulance and ETA are the
+ * ones the assignment SMS carried.
+ */
+export function notificationsFor(
+  booking: Booking,
+  history: readonly StatusHistoryEntry[],
+): PatientNotification[] {
+  return history.flatMap((entry) => {
+    const type = NOTIFICATION_EVENT_TYPES.find((t) => TRIGGER[t] === entry.toStatus);
+    if (!type) return [];
+    const event = bookingEvent(type, booking, entry.changedAt);
+    return [{ event: type, at: entry.changedAt, to: booking.phone, text: smsText(event) }];
+  });
 }
 
 /** "Ravi" from "Ravi Kumar": an SMS greets by first name. */

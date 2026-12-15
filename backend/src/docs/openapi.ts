@@ -132,6 +132,7 @@ export const openApiDocument = {
                   changedAt: exampleBooking.createdAt,
                 },
               ],
+              notifications: [],
             }),
           },
           '400': errorResponse('Invalid body: one message per field', {
@@ -241,7 +242,12 @@ export const openApiDocument = {
     '/bookings/{id}': {
       get: {
         tags: ['Bookings'],
-        summary: 'Get one booking with its status history',
+        summary: 'Get one booking with its status history and patient SMS',
+        description:
+          '`notifications` lists the SMS the patient was sent: one when an ambulance is ' +
+          'assigned and one when the trip completes (none for a cancellation). They are not ' +
+          'stored: they are rebuilt from the status history with the same template the ' +
+          'notification worker uses, so the text matches what the worker logged.',
         parameters: [bookingIdParam],
         responses: {
           '200': { description: 'The booking', content: json(ref('BookingDetail')) },
@@ -628,13 +634,35 @@ export const openApiDocument = {
           changedAt: isoDate,
         },
       },
+      PatientNotification: {
+        type: 'object',
+        required: ['event', 'at', 'to', 'text'],
+        properties: {
+          event: { type: 'string', enum: ['booking.assigned', 'booking.completed'] },
+          at: { ...isoDate, description: 'When the status change happened' },
+          to: { type: 'string', example: '+919876543210' },
+          text: {
+            type: 'string',
+            example:
+              'RapidDispatch: Hi Ravi, ambulance TS09EA1001 (ALS) is on its way to you. ' +
+              'ETA ~7 min. You will be taken to CityCare Hospital.',
+          },
+        },
+      },
       BookingDetail: {
         allOf: [
           ref('Booking'),
           {
             type: 'object',
-            required: ['history'],
-            properties: { history: { type: 'array', items: ref('StatusHistoryEntry') } },
+            required: ['history', 'notifications'],
+            properties: {
+              history: { type: 'array', items: ref('StatusHistoryEntry') },
+              notifications: {
+                type: 'array',
+                items: ref('PatientNotification'),
+                description: 'SMS sent to the patient, oldest first (rebuilt, not stored)',
+              },
+            },
           },
         ],
       },

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { smsText } from '../../src/domain/notifications.js';
 import type { BookingDetail } from '../../src/types/api.js';
 import { bookingBody, useTestContext } from '../helpers/context.js';
 
@@ -88,5 +89,51 @@ describe('patient SMS events (published after commit)', () => {
       `[events] could not publish booking.assigned for booking ${booking.id}; the SMS is lost:`,
       'queue unreachable',
     );
+  });
+});
+
+describe('GET /bookings/:id notifications (rebuilt from history)', () => {
+  it('lists nothing before an ambulance is assigned', async () => {
+    const booking = await create();
+    expect(booking.notifications).toEqual([]);
+    expect((await ctx.api.get(`/bookings/${booking.id}`)).body.notifications).toEqual([]);
+  });
+
+  it('matches, word for word, the SMS the worker logs for the published events', async () => {
+    const booking = await create({ patientName: 'Ravi Kumar', priority: 'critical' });
+    await assign(booking.id);
+    await walk(booking.id, 'en_route', 'at_pickup', 'to_hospital', 'completed');
+
+    const res = await ctx.api.get(`/bookings/${booking.id}`);
+    const at = (status: string) =>
+      res.body.history.find((h: { toStatus: string }) => h.toStatus === status).changedAt;
+    const [assigned, completed] = ctx.events.published;
+    expect(res.body.notifications).toEqual([
+      {
+        event: 'booking.assigned',
+        at: at('assigned'),
+        to: booking.phone,
+        text: smsText(assigned!),
+      },
+      {
+        event: 'booking.completed',
+        at: at('completed'),
+        to: booking.phone,
+        text: smsText(completed!),
+      },
+    ]);
+    expect(res.body.notifications[0].text).toMatch(
+      /^RapidDispatch: Hi Ravi, ambulance TS09EA1012 \(ALS\) is on its way to you\. ETA ~\d+ min\. /,
+    );
+  });
+
+  it('keeps the assignment SMS after a cancellation and adds none for it', async () => {
+    const booking = await create();
+    await assign(booking.id);
+    await walk(booking.id, 'cancelled');
+    const res = await ctx.api.get(`/bookings/${booking.id}`);
+    expect(res.body.notifications.map((n: { event: string }) => n.event)).toEqual([
+      'booking.assigned',
+    ]);
   });
 });

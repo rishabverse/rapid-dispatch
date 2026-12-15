@@ -45,7 +45,7 @@ endpoint, including the error cases.
 | GET    | `/bookings`              | `status`, `priority` (comma lists), `active`, `q` (name or phone), `page`, `pageSize` |
 | POST   | `/bookings/:id/assign`   | Nearest suitable ambulance, race-safe; no body                                        |
 | PATCH  | `/bookings/:id/status`   | `{ status, reason? }`: next status or cancel                                          |
-| GET    | `/bookings/:id`          | Booking + status history                                                              |
+| GET    | `/bookings/:id`          | Booking + status history + patient SMS (rebuilt from history, not stored)             |
 | GET    | `/ambulances`            | `status`, `type` filters; `currentBookingId` when on a trip                           |
 | GET    | `/hospitals`             | Options for the create form                                                           |
 | GET    | `/reports/daily-summary` | `date` (IST day, default today): counts per status and priority, avg time to pickup   |
@@ -132,7 +132,9 @@ a log line in the worker, with the phone masked:
   the worker skips ids it has already handled. Kept in memory for the prototype; a
   `processed_events` table is the production version.
 - **One template, nothing stored.** `src/domain/notifications.ts` builds the event, the SMS text
-  and the log line. Watch it live with `docker compose logs -f worker`.
+  and the log line. `GET /bookings/:id` rebuilds the same events from the status history and
+  returns their texts as `notifications`, word for word what the worker logged. The trade-off:
+  the list shows what was triggered, so an SMS lost to a queue outage still appears there. Watch it live with `docker compose logs -f worker`.
 
 ## Layout
 

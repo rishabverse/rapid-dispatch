@@ -61,8 +61,24 @@ export interface StatusHistoryEntry {
   changedAt: string;
 }
 
+/**
+ * An SMS the patient is sent: one per assignment and one for a completed
+ * trip. Not stored: rebuilt from the status history with the same template
+ * the notification worker uses.
+ */
+export interface PatientNotification {
+  event: 'booking.assigned' | 'booking.completed';
+  /** When the status change happened; the SMS is queued right after it. */
+  at: string;
+  /** E.164, the booking's phone. */
+  to: string;
+  text: string;
+}
+
 export interface BookingDetail extends Booking {
   history: StatusHistoryEntry[];
+  /** Oldest first. */
+  notifications: PatientNotification[];
 }
 
 /** Why and how an ambulance was chosen (POST /bookings/:id/assign). */

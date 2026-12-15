@@ -3,7 +3,11 @@ import { withTransaction } from '../../db/transaction.js';
 import { selectAmbulance } from '../../domain/assignment.js';
 import { DUPLICATE_RADIUS_METERS, findPossibleDuplicates } from '../../domain/duplicates.js';
 import { etaMinutes as estimateEta, type EtaOptions } from '../../domain/eta.js';
-import { bookingEvent, type NotificationEventType } from '../../domain/notifications.js';
+import {
+  bookingEvent,
+  notificationsFor,
+  type NotificationEventType,
+} from '../../domain/notifications.js';
 import { TRANSITIONS, checkStatusChange } from '../../domain/stateMachine.js';
 import { AppError, notFound } from '../../errors.js';
 import type { EventPublisher } from '../../events/queue.js';
@@ -80,11 +84,15 @@ export async function createBooking(pool: Pool, input: CreateBookingInput): Prom
   return getBooking(pool, id);
 }
 
-/** One booking with its full status history, oldest first. */
+/**
+ * One booking with its full status history and the patient SMS that history
+ * triggered (rebuilt, not stored), both oldest first.
+ */
 export async function getBooking(pool: Pool, id: string): Promise<BookingDetail> {
   const booking = await findBookingById(pool, id);
   if (!booking) throw notFound('BOOKING_NOT_FOUND', `Booking ${id} does not exist.`);
-  return { ...booking, history: await findHistory(pool, id) };
+  const history = await findHistory(pool, id);
+  return { ...booking, history, notifications: notificationsFor(booking, history) };
 }
 
 export async function listBookings(

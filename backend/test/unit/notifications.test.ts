@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   bookingEvent,
   maskPhone,
+  notificationsFor,
   smsLogLine,
   smsText,
   type DomainEvent,
@@ -55,6 +56,51 @@ describe('notification events', () => {
       },
     });
     expect(completed.payload.etaMinutes).toBeNull();
+  });
+});
+
+describe('notificationsFor', () => {
+  const entry = (toStatus: Booking['status'], changedAt: string) => ({
+    fromStatus: null,
+    toStatus,
+    ambulanceId: null,
+    reason: null,
+    changedAt,
+  });
+
+  it('rebuilds one SMS per assigned / completed history row, oldest first', () => {
+    const history = [
+      entry('requested', '2026-12-15T10:20:00.000Z'),
+      entry('assigned', '2026-12-15T10:21:04.000Z'),
+      entry('en_route', '2026-12-15T10:22:00.000Z'),
+      entry('at_pickup', '2026-12-15T10:29:00.000Z'),
+      entry('to_hospital', '2026-12-15T10:35:00.000Z'),
+      entry('completed', '2026-12-15T10:58:00.000Z'),
+    ];
+    expect(notificationsFor({ ...booking, status: 'completed' }, history)).toEqual([
+      {
+        event: 'booking.assigned',
+        at: '2026-12-15T10:21:04.000Z',
+        to: '+919876543210',
+        text: smsText(assigned),
+      },
+      {
+        event: 'booking.completed',
+        at: '2026-12-15T10:58:00.000Z',
+        to: '+919876543210',
+        text: smsText(completed),
+      },
+    ]);
+  });
+
+  it('has nothing for a booking cancelled before assignment', () => {
+    const history = [
+      entry('requested', '2026-12-15T10:20:00.000Z'),
+      entry('cancelled', '2026-12-15T10:21:00.000Z'),
+    ];
+    expect(notificationsFor({ ...booking, ambulance: null, status: 'cancelled' }, history)).toEqual(
+      [],
+    );
   });
 });
 
