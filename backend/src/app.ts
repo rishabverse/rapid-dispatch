@@ -4,7 +4,10 @@ import type { Pool } from 'pg';
 import { errorHandler, routeNotFound } from './middleware/errorHandler.js';
 import { requestLog } from './middleware/requestLog.js';
 import { requireJson } from './middleware/requireJson.js';
+import { ambulanceRoutes } from './modules/ambulances/ambulances.routes.js';
+import { bookingRoutes } from './modules/bookings/bookings.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
+import { hospitalRoutes } from './modules/hospitals/hospitals.routes.js';
 
 export interface AppDeps {
   pool: Pool;
@@ -28,6 +31,9 @@ export function createApp(deps: AppDeps): Express {
   app.use(express.json({ limit: '10kb' }));
 
   app.use(healthRoutes(deps.pool));
+  app.use(bookingRoutes(deps.pool));
+  app.use(ambulanceRoutes(deps.pool));
+  app.use(hospitalRoutes(deps.pool));
 
   app.use(routeNotFound);
   app.use(errorHandler);

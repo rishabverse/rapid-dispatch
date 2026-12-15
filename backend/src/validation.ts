@@ -40,4 +40,4 @@ export function toFieldErrors(error: z.ZodError): Record<string, string> {
 }
 
 /** Route param `:id`: a UUID, else 400 INVALID_ID. */
-export const IdParam = z.uuid();
+export const IdParam = z.uuid({ error: 'id must be a valid UUID' });

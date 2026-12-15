@@ -1,0 +1,156 @@
+import type { Queryable } from '../../db/transaction.js';
+import type { Booking, StatusHistoryEntry } from '../../types/api.js';
+import type { AmbulanceType, BookingPriority, BookingStatus } from '../../types/enums.js';
+import type { CreateBookingInput } from './bookings.schemas.js';
+
+interface BookingRow {
+  id: string;
+  patient_name: string;
+  phone: string;
+  pickup_latitude: number;
+  pickup_longitude: number;
+  priority: BookingPriority;
+  status: BookingStatus;
+  distance_km: string | null; // numeric comes back from pg as a string
+  eta_minutes: number | null;
+  notes: string | null;
+  created_at: Date;
+  updated_at: Date;
+  hospital_id: string;
+  hospital_name: string;
+  ambulance_id: string | null;
+  ambulance_vehicle_number: string | null;
+  ambulance_type: AmbulanceType | null;
+}
+
+const BOOKING_SELECT = `
+  SELECT b.id, b.patient_name, b.phone, b.pickup_latitude, b.pickup_longitude,
+         b.priority, b.status, b.distance_km, b.eta_minutes, b.notes,
+         b.created_at, b.updated_at,
+         h.id AS hospital_id, h.name AS hospital_name,
+         a.id AS ambulance_id, a.vehicle_number AS ambulance_vehicle_number,
+         a.type AS ambulance_type
+    FROM bookings b
+    JOIN hospitals h ON h.id = b.hospital_id
+    LEFT JOIN ambulances a ON a.id = b.ambulance_id`;
+
+/** snake_case row -> camelCase API shape; the only place this mapping happens. */
+function toBooking(r: BookingRow): Booking {
+  return {
+    id: r.id,
+    patientName: r.patient_name,
+    phone: r.phone,
+    pickup: { latitude: r.pickup_latitude, longitude: r.pickup_longitude },
+    priority: r.priority,
+    status: r.status,
+    hospital: { id: r.hospital_id, name: r.hospital_name },
+    ambulance:
+      r.ambulance_id && r.ambulance_vehicle_number && r.ambulance_type
+        ? { id: r.ambulance_id, vehicleNumber: r.ambulance_vehicle_number, type: r.ambulance_type }
+        : null,
+    distanceKm: r.distance_km === null ? null : Number(r.distance_km),
+    etaMinutes: r.eta_minutes,
+    notes: r.notes,
+    createdAt: r.created_at.toISOString(),
+    updatedAt: r.updated_at.toISOString(),
+  };
+}
+
+export async function insertBooking(db: Queryable, input: CreateBookingInput): Promise<string> {
+  const { rows } = await db.query<{ id: string }>(
+    `INSERT INTO bookings
+       (patient_name, phone, pickup_latitude, pickup_longitude, hospital_id, priority, notes)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     RETURNING id`,
+    [
+      input.patientName,
+      input.phone,
+      input.pickup.latitude,
+      input.pickup.longitude,
+      input.hospitalId,
+      input.priority,
+      input.notes,
+    ],
+  );
+  return rows[0]!.id;
+}
+
+export async function insertHistory(
+  db: Queryable,
+  entry: {
+    bookingId: string;
+    fromStatus: BookingStatus | null;
+    toStatus: BookingStatus;
+    ambulanceId: string | null;
+  },
+): Promise<void> {
+  await db.query(
+    `INSERT INTO booking_status_history (booking_id, from_status, to_status, ambulance_id)
+     VALUES ($1, $2, $3, $4)`,
+    [entry.bookingId, entry.fromStatus, entry.toStatus, entry.ambulanceId],
+  );
+}
+
+export async function findBookingById(db: Queryable, id: string): Promise<Booking | null> {
+  const { rows } = await db.query<BookingRow>(`${BOOKING_SELECT} WHERE b.id = $1`, [id]);
+  return rows[0] ? toBooking(rows[0]) : null;
+}
+
+export async function findHistory(db: Queryable, bookingId: string): Promise<StatusHistoryEntry[]> {
+  const { rows } = await db.query<{
+    from_status: BookingStatus | null;
+    to_status: BookingStatus;
+    ambulance_id: string | null;
+    changed_at: Date;
+  }>(
+    `SELECT from_status, to_status, ambulance_id, changed_at
+       FROM booking_status_history
+      WHERE booking_id = $1
+      ORDER BY changed_at, id`,
+    [bookingId],
+  );
+  return rows.map((r) => ({
+    fromStatus: r.from_status,
+    toStatus: r.to_status,
+    ambulanceId: r.ambulance_id,
+    changedAt: r.changed_at.toISOString(),
+  }));
+}
+
+export interface BookingFilter {
+  statuses: BookingStatus[] | null;
+  priorities: BookingPriority[] | null;
+  /** true: only bookings that are not completed or cancelled. */
+  activeOnly: boolean;
+}
+
+/**
+ * One static query; NULL parameters switch a filter off, so no SQL is built
+ * from strings. Postgres sorts enums in declaration order, so ORDER BY
+ * priority puts critical first; then oldest waiting first.
+ */
+const FILTER_WHERE = `
+  WHERE ($1::booking_status[] IS NULL OR b.status = ANY($1))
+    AND ($2::booking_priority[] IS NULL OR b.priority = ANY($2))
+    AND (NOT $3::boolean OR b.status NOT IN ('completed', 'cancelled'))`;
+
+export async function listBookings(
+  db: Queryable,
+  filter: BookingFilter,
+  page: { limit: number; offset: number },
+): Promise<{ rows: Booking[]; total: number }> {
+  const params = [filter.statuses, filter.priorities, filter.activeOnly];
+  const [list, count] = await Promise.all([
+    db.query<BookingRow>(
+      `${BOOKING_SELECT} ${FILTER_WHERE}
+       ORDER BY b.priority, b.created_at, b.id
+       LIMIT $4 OFFSET $5`,
+      [...params, page.limit, page.offset],
+    ),
+    db.query<{ total: number }>(
+      `SELECT count(*)::int AS total FROM bookings b ${FILTER_WHERE}`,
+      params,
+    ),
+  ]);
+  return { rows: list.rows.map(toBooking), total: count.rows[0]?.total ?? 0 };
+}
