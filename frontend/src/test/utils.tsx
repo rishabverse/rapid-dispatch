@@ -5,19 +5,27 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import type { Ambulance, Booking, BookingDetail, Hospital } from '../types/api';
 
-/** Renders `ui` at `path` inside a fresh QueryClient (no retries) and a memory router. */
+/**
+ * Renders `ui` as the route `path` (starting at `initialPath`, default `path`)
+ * inside a fresh QueryClient (no retries) and a memory router.
+ */
 export function renderWithProviders(
   ui: ReactElement,
   {
     path = '/',
+    initialPath = path,
     routes = [],
-  }: { path?: string; routes?: { path: string; element: ReactElement }[] } = {},
+  }: {
+    path?: string;
+    initialPath?: string;
+    routes?: { path: string; element: ReactElement }[];
+  } = {},
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   const router = createMemoryRouter([{ path, element: ui }, ...routes], {
-    initialEntries: [path],
+    initialEntries: [initialPath],
   });
   return {
     client,

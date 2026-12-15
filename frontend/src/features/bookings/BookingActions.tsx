@@ -11,11 +11,14 @@ import { assignedNotice, errorNotice } from './notices';
  */
 export function BookingActions({
   booking,
+  variant = 'card',
   disabled = false,
   onNotice,
   onCancel,
 }: {
   booking: Booking;
+  /** 'page': full-size buttons for the detail page header. */
+  variant?: 'card' | 'page';
   disabled?: boolean;
   onNotice: (notice: Notice) => void;
   onCancel: (booking: Booking) => void;
@@ -42,7 +45,7 @@ export function BookingActions({
 
   if (!label) return null;
   return (
-    <div className="card__actions">
+    <div className={`card__actions${variant === 'page' ? ' card__actions--page' : ''}`}>
       <button
         type="button"
         className={`card__btn${booking.status === 'requested' ? ' card__btn--assign' : ''}`}
@@ -50,7 +53,13 @@ export function BookingActions({
         disabled={disabled || busy}
         aria-busy={busy}
       >
-        {busy ? (booking.status === 'requested' ? 'Assigning…' : 'Saving…') : label}
+        {busy
+          ? booking.status === 'requested'
+            ? 'Assigning…'
+            : 'Saving…'
+          : variant === 'page' && booking.status !== 'requested'
+            ? `${label} →`
+            : label}
       </button>
       {isCancellable(booking.status) && (
         <button
@@ -59,7 +68,7 @@ export function BookingActions({
           onClick={() => onCancel(booking)}
           disabled={disabled || busy}
         >
-          Cancel
+          {variant === 'page' ? 'Cancel booking' : 'Cancel'}
         </button>
       )}
     </div>
