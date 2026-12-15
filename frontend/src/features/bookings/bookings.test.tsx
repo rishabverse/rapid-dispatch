@@ -175,7 +175,7 @@ describe('new booking form', () => {
     return (async () => {
       await user.type(within(dialog).getByLabelText('Patient name'), 'Ravi Kumar');
       await user.type(within(dialog).getByLabelText('Phone'), '98480 22211');
-      await user.selectOptions(within(dialog).getByLabelText(/Area shortcut/), 'Kukatpally');
+      await user.selectOptions(within(dialog).getByLabelText('Pickup area'), 'Kukatpally');
       await user.selectOptions(
         within(dialog).getByLabelText('Destination hospital'),
         hospitals[0]!.id,
@@ -264,9 +264,10 @@ describe('new booking form', () => {
     await screen.findByRole('option', { name: /CityCare/ });
 
     const phone = within(dialog).getByLabelText('Phone');
-    expect(phone).toHaveAccessibleDescription(
-      '10-digit mobile starting with 6, 7, 8 or 9. +91 or 0 in front, spaces and hyphens are fine.',
-    );
+    expect(phone).toHaveAccessibleDescription('10-digit mobile number starting with 6, 7, 8 or 9');
+    expect(within(dialog).getByText('+91')).toBeInTheDocument(); // the fixed prefix
+    expect(within(dialog).queryByLabelText(/Latitude|Longitude/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /Random/ })).not.toBeInTheDocument();
     const notes = within(dialog).getByLabelText(/Notes/);
     expect(notes).toHaveAccessibleDescription('Up to 500 characters · 0 / 500');
     expect(notes).toHaveAttribute('maxLength', '500');
@@ -283,13 +284,21 @@ describe('new booking form', () => {
     );
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
 
-    // A prefix, spaces and hyphens all pass; the number goes to the API as typed.
+    // Only digits go in, at most 10; a pasted number loses its +91 or 0.
     await user.clear(phone);
-    await user.type(phone, '+91 98480-22211');
+    await user.type(phone, 'ab98480-222119');
+    expect(phone).toHaveValue('9848022211');
+    await user.clear(phone);
+    await user.paste('+91 98480-22211');
+    expect(phone).toHaveValue('9848022211');
+
+    // The chosen area shows in its box and its centre is sent as the pickup.
+    expect(within(dialog).getByLabelText('Pickup area')).toHaveDisplayValue('Kukatpally');
     await user.click(within(dialog).getByRole('button', { name: 'Create booking' }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
-        phone: '+91 98480-22211',
+        phone: '+919848022211',
+        pickup: { latitude: 17.4948, longitude: 78.3996 },
         pickupAddress: 'Opp. JNTU',
         notes: 'Gate 2',
       }),
@@ -357,7 +366,7 @@ describe('new booking form', () => {
     expect(posts).toHaveLength(2);
     expect(posts[0]!.body).toEqual({
       patientName: 'Ravi Kumar',
-      phone: '98480 22211',
+      phone: '+919848022211',
       pickup: { latitude: 17.4948, longitude: 78.3996 },
       hospitalId: hospitals[0]!.id,
       priority: 'critical',

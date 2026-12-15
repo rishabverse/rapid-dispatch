@@ -145,7 +145,8 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 16px;
-  align-items: end;
+  /* Top-aligned: a help or error line under one field must not shift its neighbour. */
+  align-items: start;
 }
 
 .form__group,
@@ -176,9 +177,26 @@
   color: var(--muted-2);
 }
 
-.field__sub {
-  font-size: 13px;
-  color: var(--muted);
+.phone {
+  display: flex;
+}
+
+.phone__prefix {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  border: 1px solid var(--line-2);
+  border-right: 0;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.phone input {
+  flex: 1;
+  min-width: 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
 .field input,
@@ -205,10 +223,6 @@
   border: 1.5px solid var(--brand);
 }
 
-.mono-input {
-  font-family: var(--font-mono);
-}
-
 .field__error {
   font-size: 13px;
   font-weight: 500;
@@ -219,12 +233,6 @@
   margin: 0;
   font-size: 12px;
   color: var(--muted);
-}
-
-.btn--dashed {
-  border-style: dashed;
-  border-color: #98a2b3;
-  font-weight: 500;
 }
 
 .prio {
