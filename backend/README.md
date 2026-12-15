@@ -41,12 +41,14 @@ endpoint, including the error cases.
 | GET    | `/health`                | DB ping; 503 when the database is down                           |
 | POST   | `/bookings`              | Create (status `requested`); 201 + `Location`                    |
 | GET    | `/bookings`              | `status`, `priority` (comma lists), `active`, `page`, `pageSize` |
+| POST   | `/bookings/:id/assign`   | Nearest suitable ambulance, race-safe; no body                   |
+| PATCH  | `/bookings/:id/status`   | `{ status, reason? }`: next status or cancel                     |
 | GET    | `/bookings/:id`          | Booking + status history                                         |
 | GET    | `/ambulances`            | `status`, `type` filters; `currentBookingId` when on a trip      |
 | GET    | `/hospitals`             | Options for the create form                                      |
 | GET    | `/docs`, `/openapi.json` | Swagger UI and the OpenAPI spec                                  |
 
-Assign and status changes arrive in M5. Every error uses one envelope:
+Every error uses one envelope:
 
 ```json
 {
@@ -54,14 +56,14 @@ Assign and status changes arrive in M5. Every error uses one envelope:
 }
 ```
 
-| Status | Codes                                                           |
-| ------ | --------------------------------------------------------------- |
-| 400    | `VALIDATION_ERROR`, `INVALID_ID`, `INVALID_QUERY`               |
-| 404    | `BOOKING_NOT_FOUND`, `HOSPITAL_NOT_FOUND`, `ROUTE_NOT_FOUND`    |
-| 409    | `POSSIBLE_DUPLICATE`                                            |
-| 413    | `PAYLOAD_TOO_LARGE` (body over 10 kb)                           |
-| 415    | `UNSUPPORTED_MEDIA_TYPE` (body is not JSON)                     |
-| 500    | `INTERNAL_ERROR` (generic message; details only in server logs) |
+| Status | Codes                                                                                                                     |
+| ------ | ------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `VALIDATION_ERROR`, `INVALID_ID`, `INVALID_QUERY`                                                                         |
+| 404    | `BOOKING_NOT_FOUND`, `HOSPITAL_NOT_FOUND`, `ROUTE_NOT_FOUND`                                                              |
+| 409    | `POSSIBLE_DUPLICATE`, `INVALID_TRANSITION`, `USE_ASSIGN_ENDPOINT`, `NO_AMBULANCE_AVAILABLE`, `AMBULANCE_ALREADY_ASSIGNED` |
+| 413    | `PAYLOAD_TOO_LARGE` (body over 10 kb)                                                                                     |
+| 415    | `UNSUPPORTED_MEDIA_TYPE` (body is not JSON)                                                                               |
+| 500    | `INTERNAL_ERROR` (generic message; details only in server logs)                                                           |
 
 Validation rules for `POST /bookings`: name trimmed, 2–100 characters; phone is an Indian mobile
 (optional `+91`/`0`, 10 digits starting 6–9, spaces and hyphens ignored) stored as
@@ -76,6 +78,33 @@ caller at the same spot, or the same caller booking elsewhere, is never flagged.
 instead of blocking, because refusing a real emergency costs far more than one extra booking.
 Creates for one phone number are serialised with a transaction-scoped advisory lock, so identical
 simultaneous requests cannot both get through.
+
+## Assignment and status rules
+
+- **Assign** (`POST /bookings/:id/assign`): critical -> nearest **ALS**, else nearest BLS;
+  urgent / normal -> nearest **BLS** (ALS kept free for critical calls), else nearest ALS.
+  Straight-line (Haversine) distance; ties go to the lower vehicle number. The response explains
+  the choice (`selectionReason`) and gives a rough ETA (km × 1.4 at 25 km/h, minimum 2 min).
+  No free ambulance -> `409 NO_AMBULANCE_AVAILABLE`; the booking stays `requested`.
+- **Status** (`PATCH /bookings/:id/status`): `requested -> assigned -> en_route -> at_pickup ->
+to_hospital -> completed`; cancel before `to_hospital`. The body names the target status, so a
+  double click is a 409 and can never skip a step. Completed or cancelled frees the ambulance in
+  the same transaction; on completion it moves to the destination hospital.
+
+**Why one ambulance can never serve two bookings.** Each assign is one short transaction:
+
+1. `SELECT ... FOR UPDATE` on the booking: two dispatchers on the same booking, or assign vs
+   cancel, run one after the other; the second sees it is no longer `requested` -> 409.
+2. `SELECT ... FOR UPDATE` on all available ambulances, in id order: a second assign waits;
+   when the first commits, Postgres re-checks `status = 'available'` and drops the taken unit.
+   Plain `FOR UPDATE`, not `SKIP LOCKED`, which could skip units the other transaction will not
+   take and report a false "no ambulance". One lock order everywhere (booking, then ambulances)
+   means no deadlocks.
+3. Guarded updates (`... WHERE status = <expected>`) roll back if they change nothing.
+4. Last line of defence: the partial unique index `uq_one_active_booking_per_ambulance`.
+
+The fleet is small, so locking every available unit is cheap. At thousands of units, the next
+step is ranking candidates in SQL and locking only the top few.
 
 ## Layout
 
@@ -128,6 +157,14 @@ The setup refuses any database whose name does not end in `_test`.
 
 - **Bookings**: create (normalisation, history row), every validation rule, unknown hospital,
   list ordering, filters, pagination, get by id (400 / 404 / 200).
+- **Lifecycle** (T-25..T-32): ALS for critical, BLS for normal, already assigned, none free,
+  fallback, full trip to completed (ambulance freed and moved to hospital), skip / backwards /
+  double click / assign via PATCH, cancel with reason, cancel refused after `to_hospital`.
+- **Concurrency** (T-40..T-43): 10 assigns on one booking -> exactly 1 wins; 15 bookings vs 12
+  ambulances -> 12 distinct ambulances, 3 refused; complete vs cancel; to_hospital vs cancel;
+  assign vs cancel; the unique index refuses a forced double booking. Each race is forced (the
+  requests are held inside the database until all are waiting) and each test fails when the
+  matching row lock is removed from the code.
 - **Duplicates**: same phone within 200 m -> 409 with details; confirm override; same phone far
   away, other phone same spot, finished earlier booking all allowed; 5 identical simultaneous
   requests -> exactly one created (the test forces the race and fails without the lock).

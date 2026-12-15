@@ -46,6 +46,50 @@ Content-Type: application/json
 ### Get the booking just created, with its status history
 GET {{base}}/bookings/{{created.response.body.$.id}}
 
+### ---------- Trip lifecycle (uses the critical booking created above) ----------
+
+### Assign: nearest ALS for critical; response has assignment {ambulance, distanceKm, etaMinutes, selectionReason}
+POST {{base}}/bookings/{{created.response.body.$.id}}/assign
+
+### Assign again: 409 INVALID_TRANSITION (already assigned)
+POST {{base}}/bookings/{{created.response.body.$.id}}/assign
+
+### Skip a step: 409 with allowedNext
+PATCH {{base}}/bookings/{{created.response.body.$.id}}/status
+Content-Type: application/json
+
+{ "status": "at_pickup" }
+
+### en_route
+PATCH {{base}}/bookings/{{created.response.body.$.id}}/status
+Content-Type: application/json
+
+{ "status": "en_route" }
+
+### at_pickup
+PATCH {{base}}/bookings/{{created.response.body.$.id}}/status
+Content-Type: application/json
+
+{ "status": "at_pickup" }
+
+### to_hospital
+PATCH {{base}}/bookings/{{created.response.body.$.id}}/status
+Content-Type: application/json
+
+{ "status": "to_hospital" }
+
+### Cancel now: 409 (not allowed from to_hospital)
+PATCH {{base}}/bookings/{{created.response.body.$.id}}/status
+Content-Type: application/json
+
+{ "status": "cancelled", "reason": "Patient refused" }
+
+### completed: ambulance available again, moved to the hospital
+PATCH {{base}}/bookings/{{created.response.body.$.id}}/status
+Content-Type: application/json
+
+{ "status": "completed" }
+
 ### Board query: active bookings, critical first
 GET {{base}}/bookings?active=true&pageSize=100
 

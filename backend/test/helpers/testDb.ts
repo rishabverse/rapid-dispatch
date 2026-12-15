@@ -16,7 +16,8 @@ export function assertTestDatabase(url: string): void {
 
 export function createTestPool(): Pool {
   assertTestDatabase(TEST_DATABASE_URL);
-  return createPool(TEST_DATABASE_URL);
+  // Room for the concurrency tests: many requests held at once plus a watcher.
+  return createPool(TEST_DATABASE_URL, 40);
 }
 
 /** Empty every table and load the standard fleet + hospitals again. */

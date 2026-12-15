@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bookingBody, useTestContext } from '../helpers/context.js';
+import { raceWhileLocked } from '../helpers/race.js';
 
 const ctx = useTestContext();
 
@@ -12,19 +13,6 @@ const FAR = { latitude: 17.4501, longitude: 78.3489 };
 
 function post(overrides: Parameters<typeof bookingBody>[1]) {
   return ctx.api.post('/bookings').send(bookingBody(ctx.hospitals[0]!.id, overrides));
-}
-
-/** Waits until `n` other sessions on this database are blocked on a lock. */
-async function waitForBlockedSessions(n: number): Promise<void> {
-  for (let i = 0; i < 100; i++) {
-    const { rows } = await ctx.pool.query(
-      `SELECT count(*)::int AS n FROM pg_stat_activity
-        WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-    );
-    if (rows[0].n >= n) return;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  throw new Error(`Timed out waiting for ${n} blocked sessions`);
 }
 
 async function countBookings(): Promise<number> {
@@ -102,24 +90,11 @@ describe('POST /bookings duplicate check (same phone AND within 200 m of an acti
     // Force the race: block inserts into bookings (reads still allowed) until
     // all 5 requests are waiting inside the database. Without the per-phone
     // lock, all 5 would pass the duplicate check before any insert lands.
-    const blocker = await ctx.pool.connect();
-    try {
-      await blocker.query('BEGIN');
-      await blocker.query('LOCK TABLE bookings IN SHARE MODE');
-
-      const pending = Promise.all(
-        Array.from({ length: 5 }, () => post({ phone: PHONE, pickup: HERE })),
-      );
-      await waitForBlockedSessions(5);
-      await blocker.query('COMMIT');
-
-      const statuses = (await pending).map((r) => r.status).sort();
-      expect(statuses).toEqual([201, 409, 409, 409, 409]);
-      expect(await countBookings()).toBe(1);
-    } finally {
-      await blocker.query('ROLLBACK').catch(() => {});
-      blocker.release();
-    }
+    const results = await raceWhileLocked(ctx.pool, 'LOCK TABLE bookings IN SHARE MODE', 5, () =>
+      Promise.all(Array.from({ length: 5 }, () => post({ phone: PHONE, pickup: HERE }))),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409, 409, 409]);
+    expect(await countBookings()).toBe(1);
   });
 
   it('rejects a non-boolean confirmNewIncident', async () => {
