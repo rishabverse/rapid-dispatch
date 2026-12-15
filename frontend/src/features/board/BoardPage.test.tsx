@@ -107,6 +107,7 @@ describe('BoardPage', () => {
     const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
     const late = makeBooking({
       patientName: 'Ravi Kumar',
+      pickupAddress: 'Opp. JNTU gate 2',
       priority: 'critical',
       createdAt: minutesAgo(7),
       noAmbulanceSince: minutesAgo(7),
@@ -120,6 +121,8 @@ describe('BoardPage', () => {
     renderWithProviders(<BoardPage />);
 
     const card = await screen.findByRole('article', { name: 'Ravi Kumar, critical' });
+    expect(card).toHaveTextContent('Pickup: Near Kukatpally · Opp. JNTU gate 2');
+    expect(card).not.toHaveTextContent('17.49');
     expect(card).toHaveClass('card--overdue');
     expect(card).toHaveTextContent('Waiting 7 min · over 2 min target');
     expect(card).toHaveTextContent('No ambulance free · auto-assigns when one frees up');

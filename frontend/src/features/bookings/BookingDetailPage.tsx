@@ -108,7 +108,9 @@ export function BookingDetailPage() {
                   </dd>
                   <dt>Pickup</dt>
                   <dd>
-                    <span className="mono">{formatCoords(b.pickup)}</span> ·{' '}
+                    {b.pickupAddress && <div>{b.pickupAddress}</div>}
+                    <div>Near {b.pickupArea}</div>
+                    <span className="mono facts__muted">{formatCoords(b.pickup)}</span> ·{' '}
                     <a
                       href={`https://maps.google.com/?q=${b.pickup.latitude},${b.pickup.longitude}`}
                       target="_blank"

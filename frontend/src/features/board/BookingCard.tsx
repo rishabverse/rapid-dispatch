@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AmbulanceIcon, PriorityBadge } from '../../components/Badges';
-import { formatAgo, formatCoords, formatPhone, minutesSince, shortId } from '../../lib/format';
+import { formatAgo, formatPhone, minutesSince, shortId } from '../../lib/format';
 import { waitState } from '../../lib/wait';
 import type { Booking } from '../../types/api';
 
@@ -38,7 +38,8 @@ export function BookingCard({
         <div className="mono card__phone">{formatPhone(b.phone)}</div>
       </div>
       <div className="card__route">
-        Pickup: <span className="mono">{formatCoords(b.pickup)}</span>
+        Pickup: Near {b.pickupArea}
+        {b.pickupAddress && <> · {b.pickupAddress}</>}
         <br />
         To: {b.hospital.name}
       </div>

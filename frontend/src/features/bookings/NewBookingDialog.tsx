@@ -19,6 +19,7 @@ interface Form {
   phone: string;
   latitude: string;
   longitude: string;
+  pickupAddress: string;
   hospitalId: string;
   priority: BookingPriority | '';
   notes: string;
@@ -29,18 +30,28 @@ const EMPTY: Form = {
   phone: '',
   latitude: '',
   longitude: '',
+  pickupAddress: '',
   hospitalId: '',
   priority: '',
   notes: '',
 };
 
 /** Field-error keys as the API sends them (dotted paths) -> the field that shows them. */
-type FieldKey = 'patientName' | 'phone' | 'pickup' | 'hospitalId' | 'priority' | 'notes';
+type FieldKey =
+  'patientName' | 'phone' | 'pickup' | 'pickupAddress' | 'hospitalId' | 'priority' | 'notes';
 
 function fieldOf(apiKey: string): FieldKey | null {
-  if (apiKey.startsWith('pickup')) return 'pickup';
-  const known: FieldKey[] = ['patientName', 'phone', 'hospitalId', 'priority', 'notes'];
-  return (known as string[]).includes(apiKey) ? (apiKey as FieldKey) : null;
+  const known: FieldKey[] = [
+    'patientName',
+    'phone',
+    'pickupAddress',
+    'hospitalId',
+    'priority',
+    'notes',
+  ];
+  if (known.includes(apiKey as FieldKey)) return apiKey as FieldKey;
+  // pickup, pickup.latitude, pickup.longitude
+  return apiKey.startsWith('pickup') ? 'pickup' : null;
 }
 
 /**
@@ -49,6 +60,7 @@ function fieldOf(apiKey: string): FieldKey | null {
  */
 const INDIAN_MOBILE = /^(?:\+91|0)?[6-9]\d{9}$/;
 const NOTES_MAX = 500;
+const ADDRESS_MAX = 200;
 
 /** Quick checks before sending; the API stays the judge of everything else. */
 function checkLocally(form: Form): Partial<Record<FieldKey, string>> {
@@ -75,6 +87,7 @@ function toRequest(form: Form, confirmNewIncident: boolean): CreateBookingReques
     patientName: form.patientName.trim(),
     phone: form.phone.trim(),
     pickup: { latitude: Number(form.latitude), longitude: Number(form.longitude) },
+    ...(form.pickupAddress.trim() && { pickupAddress: form.pickupAddress.trim() }),
     hospitalId: form.hospitalId,
     priority: form.priority as BookingPriority,
     ...(form.notes.trim() && { notes: form.notes.trim() }),
@@ -304,6 +317,24 @@ export function NewBookingDialog({
             </span>
           )}
         </fieldset>
+
+        <Field
+          label="Pickup address or landmark"
+          hint="optional"
+          error={errors.pickupAddress}
+          help={`Shown on the board next to the area · ${form.pickupAddress.length} / ${ADDRESS_MAX}`}
+        >
+          {(a11y) => (
+            <input
+              {...a11y}
+              value={form.pickupAddress}
+              maxLength={ADDRESS_MAX}
+              onChange={(e) => set('pickupAddress', e.target.value, 'pickupAddress')}
+              placeholder="Opp. JNTU gate 2, 3rd floor"
+              autoComplete="off"
+            />
+          )}
+        </Field>
 
         <Field label="Destination hospital" error={errors.hospitalId}>
           {(a11y) => (

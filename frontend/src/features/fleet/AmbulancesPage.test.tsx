@@ -47,6 +47,8 @@ describe('AmbulancesPage', () => {
     expect(vehicles()).toEqual(['TS09EA1001', 'TS09EA1002', 'TS09EA1004']);
 
     const busyRow = screen.getByRole('row', { name: /TS09EA1001/ });
+    const where = within(busyRow).getByText('Near Gachibowli');
+    expect(where).toHaveAttribute('title', '17.4401, 78.3489');
     expect(within(busyRow).getByText('Busy')).toBeInTheDocument();
     expect(within(busyRow).getByRole('link', { name: trip.id.slice(0, 8) })).toHaveAttribute(
       'href',

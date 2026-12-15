@@ -221,6 +221,7 @@ describe('new booking form', () => {
               fields: {
                 phone: 'phone must be a valid 10-digit Indian mobile number',
                 pickup: 'pickup must be within Hyderabad service area',
+                pickupAddress: 'pickupAddress must be at most 200 characters',
               },
             },
           },
@@ -236,7 +237,7 @@ describe('new booking form', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Create booking' }));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      '400 VALIDATION_ERROR. 2 fields need fixing.',
+      '400 VALIDATION_ERROR. 3 fields need fixing.',
     );
     expect(
       within(dialog).getByText('phone must be a valid 10-digit Indian mobile number'),
@@ -244,6 +245,9 @@ describe('new booking form', () => {
     expect(
       within(dialog).getByText('pickup must be within Hyderabad service area'),
     ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/Pickup address or landmark/)).toHaveAccessibleDescription(
+      'pickupAddress must be at most 200 characters',
+    );
 
     // Editing the phone clears its error only.
     await user.type(within(dialog).getByLabelText('Phone'), '1');
@@ -267,6 +271,7 @@ describe('new booking form', () => {
     expect(notes).toHaveAccessibleDescription('Up to 500 characters · 0 / 500');
     expect(notes).toHaveAttribute('maxLength', '500');
     await user.type(notes, 'Gate 2');
+    await user.type(within(dialog).getByLabelText(/Pickup address or landmark/), 'Opp. JNTU');
     expect(notes).toHaveAccessibleDescription('Up to 500 characters · 6 / 500');
 
     await fillValid(user, dialog);
@@ -285,6 +290,7 @@ describe('new booking form', () => {
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
         phone: '+91 98480-22211',
+        pickupAddress: 'Opp. JNTU',
         notes: 'Gate 2',
       }),
     );

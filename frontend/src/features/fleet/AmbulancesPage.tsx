@@ -121,7 +121,7 @@ export function AmbulancesPage() {
                       </span>
                     </td>
                     <td>{a.baseArea ?? '—'}</td>
-                    <td className="mono t__muted">{formatCoords(a.location)}</td>
+                    <td title={formatCoords(a.location)}>Near {a.locationArea}</td>
                     <td>
                       <BookingCell id={a.currentBookingId} booking={bookingsById} />
                     </td>
