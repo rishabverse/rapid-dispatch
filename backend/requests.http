@@ -180,3 +180,12 @@ GET {{base}}/bookings?status=flying&pageSize=500
 
 ### 404 ROUTE_NOT_FOUND
 GET {{base}}/nope
+
+### Daily summary: today (IST), then a given day
+GET {{base}}/reports/daily-summary
+
+###
+GET {{base}}/reports/daily-summary?date=2026-12-15
+
+### 400 INVALID_QUERY: not a calendar date
+GET {{base}}/reports/daily-summary?date=2026-02-30

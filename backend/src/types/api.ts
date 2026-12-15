@@ -112,6 +112,30 @@ export interface CreateBookingRequest {
   confirmNewIncident?: boolean;
 }
 
+/** One priority's line in the daily summary. */
+export interface PrioritySummary {
+  priority: BookingPriority;
+  bookings: number;
+  /** Mean minutes from requested to first at_pickup, 1 decimal; null if none got there. */
+  avgMinutesToPickup: number | null;
+  /** How many of these bookings reached at_pickup (the average's sample size). */
+  pickupSample: number;
+}
+
+/** GET /reports/daily-summary: bookings created on one IST calendar day. */
+export interface DailySummary {
+  /** YYYY-MM-DD, an IST calendar day. */
+  date: string;
+  timezone: 'Asia/Kolkata';
+  totalBookings: number;
+  /** Current status of that day's bookings; every status is present, zeros included. */
+  byStatus: Record<BookingStatus, number>;
+  /** critical, urgent, normal, in that order. */
+  byPriority: PrioritySummary[];
+  avgMinutesToPickup: number | null;
+  pickupSample: number;
+}
+
 export const ERROR_CODES = [
   'VALIDATION_ERROR',
   'INVALID_ID',

@@ -46,6 +46,7 @@ endpoint, including the error cases.
 | GET    | `/bookings/:id`          | Booking + status history                                                              |
 | GET    | `/ambulances`            | `status`, `type` filters; `currentBookingId` when on a trip                           |
 | GET    | `/hospitals`             | Options for the create form                                                           |
+| GET    | `/reports/daily-summary` | `date` (IST day, default today): counts per status and priority, avg time to pickup   |
 | GET    | `/docs`, `/openapi.json` | Swagger UI and the OpenAPI spec                                                       |
 
 Every error uses one envelope:
