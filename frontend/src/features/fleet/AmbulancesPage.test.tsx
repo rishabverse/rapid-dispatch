@@ -62,14 +62,29 @@ describe('AmbulancesPage', () => {
     const { user } = setup();
     await screen.findByText('TS09EA1001');
 
-    await user.click(screen.getByRole('button', { name: 'Available 2' }));
+    const chipNames = () => screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    expect(chipNames()).toEqual([
+      'All (3)',
+      'Available (2)',
+      'Busy (1)',
+      'ALS + BLS (3)',
+      'ALS only (2)',
+      'BLS only (1)',
+    ]);
+
+    await user.click(screen.getByRole('button', { name: 'Available (2)' }));
     expect(vehicles()).toEqual(['TS09EA1002', 'TS09EA1004']);
 
-    await user.click(screen.getByRole('button', { name: 'ALS only' }));
+    // Type counts now count available units only.
+    expect(screen.getByRole('button', { name: 'ALS only (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'BLS only (1)' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'ALS only (1)' }));
     expect(vehicles()).toEqual(['TS09EA1004']);
 
-    await user.click(screen.getByRole('button', { name: 'Busy 1' }));
-    await user.click(screen.getByRole('button', { name: 'BLS only' }));
+    // Status counts now count ALS units only.
+    expect(screen.getByRole('button', { name: 'All (2)' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Busy (1)' }));
+    await user.click(screen.getByRole('button', { name: 'BLS only (0)' }));
     expect(screen.queryAllByRole('rowheader')).toHaveLength(0);
     expect(screen.getByText('No ambulances match these filters.')).toBeInTheDocument();
   });
