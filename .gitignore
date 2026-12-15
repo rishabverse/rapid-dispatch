@@ -12,3 +12,5 @@ coverage/
 # LibreOffice / Word lock files
 .~lock.*
 ~$*
+# Claude Code local settings
+.claude/settings.local.json

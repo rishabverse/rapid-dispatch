@@ -1,0 +1,24 @@
+{
+  "name": "@rapid-dispatch/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RapidDispatch REST API and notification worker",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "db:migrate": "tsx src/db/cli.ts migrate",
+    "db:seed": "tsx src/db/cli.ts seed",
+    "db:setup": "tsx src/db/cli.ts setup"
+  },
+  "dependencies": {
+    "@rapid-dispatch/shared": "*",
+    "dotenv": "^16.4.7",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/pg": "^8.11.10",
+    "tsx": "^4.19.2"
+  }
+}
