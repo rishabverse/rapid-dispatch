@@ -45,24 +45,6 @@
   gap: 20px;
 }
 
-.panel {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  padding: 20px 22px;
-}
-
-.panel__title {
-  margin: 0 0 16px;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.panel__empty {
-  margin: 0;
-  color: var(--muted);
-}
-
 /* page-size action buttons */
 .card__actions--page {
   gap: 10px;

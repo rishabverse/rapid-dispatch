@@ -15,6 +15,7 @@ function useRefreshAfter() {
     Promise.all([
       client.invalidateQueries({ queryKey: queryKeys.bookings }),
       client.invalidateQueries({ queryKey: queryKeys.ambulances }),
+      client.invalidateQueries({ queryKey: queryKeys.reports }),
     ]);
 }
 

@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { ConnectionBanner } from '../../components/ConnectionBanner';
 import { NoticeBar, type Notice } from '../../components/Notice';
+import { todayInIst } from '../../lib/format';
 import { useDebounced, useNow } from '../../lib/hooks';
 import { BOARD_COLUMNS, STATUS_LABEL } from '../../lib/status';
 import type { Booking } from '../../types/api';
@@ -10,6 +11,7 @@ import { BookingActions } from '../bookings/BookingActions';
 import { CancelDialog } from '../bookings/CancelDialog';
 import { NewBookingDialog } from '../bookings/NewBookingDialog';
 import '../bookings/bookings.css';
+import { useDailySummary } from '../summary/queries';
 import { BookingCard } from './BookingCard';
 import { KpiStrip } from './KpiStrip';
 import { BOARD_PAGE_SIZE, useActiveBookings, useAmbulances } from './queries';
@@ -52,13 +54,19 @@ export function BoardPage() {
     q: q || undefined,
   });
   const ambulances = useAmbulances();
+  const today = useDailySummary(todayInIst(useNow(60_000)), { today: true });
 
   const bookings = shown.data?.data;
   const total = all.data?.pagination.total;
 
   return (
     <main className="page">
-      <KpiStrip bookings={all.data?.data} total={total} ambulances={ambulances.data?.data} />
+      <KpiStrip
+        bookings={all.data?.data}
+        total={total}
+        ambulances={ambulances.data?.data}
+        today={today.data}
+      />
 
       <div className="filters">
         <span className="filters__label" id="prio-label">

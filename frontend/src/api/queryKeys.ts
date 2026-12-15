@@ -10,4 +10,6 @@ export const queryKeys = {
   booking: (id: string) => ['bookings', 'detail', id] as const,
   ambulances: ['ambulances'] as const,
   hospitals: ['hospitals'] as const,
+  reports: ['reports'] as const,
+  dailySummary: (date: string) => ['reports', 'daily-summary', date] as const,
 };

@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 
-function NavItem({ to, children, soon }: { to: string; children: ReactNode; soon?: boolean }) {
+function NavItem({ to, children }: { to: string; children: ReactNode }) {
   return (
     <NavLink to={to} end className="nav__link">
       {children}
-      {soon && <span className="nav__soon">soon</span>}
     </NavLink>
   );
 }
@@ -26,9 +25,7 @@ export function Layout({ status }: { status?: ReactNode }) {
         <nav className="nav" aria-label="Main">
           <NavItem to="/">Board</NavItem>
           <NavItem to="/ambulances">Ambulances</NavItem>
-          <NavItem to="/summary" soon>
-            Daily summary
-          </NavItem>
+          <NavItem to="/summary">Daily summary</NavItem>
         </nav>
         <div className="topbar__spacer" />
         {status}
