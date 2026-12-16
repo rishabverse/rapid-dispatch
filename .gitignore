@@ -15,3 +15,6 @@ coverage/
 # Claude Code local settings
 .claude/settings.local.json
 .neon
+dist-lambda/
+# SAM build/deploy output
+.aws-sam/

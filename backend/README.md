@@ -150,7 +150,9 @@ a log line in the worker, with the phone masked:
 - **Queue.** `EventPublisher` / `EventConsumer` interfaces, picked by `QUEUE_DRIVER`:
   `memory` (default; tests and a single-process dev run, where the API logs the SMS itself) or
   `sqs` (Docker Compose: the API publishes to LocalStack, the `worker` service long-polls).
-- **Who consumes.** The `worker` process (`node dist/worker.js`) by default. With
+- **Who consumes.** Three interchangeable runners of the same handler: an **AWS Lambda**
+  triggered by SQS (production, see below), the `worker` process (`node dist/worker.js`,
+  Docker Compose), or the API itself. With
   `SQS_CONSUMER_IN_API=true` the API starts the same `SqsConsumer` and handler itself, for
   hosts with no background workers (Render's free plan). Messages stay durable in SQS either
   way: one the API had in hand when it stopped is delivered again after the visibility
@@ -167,12 +169,62 @@ a log line in the worker, with the phone masked:
   returns their texts as `notifications`, word for word what the worker logged. The trade-off:
   the list shows what was triggered, so an SMS lost to a queue outage still appears there. Watch it live with `docker compose logs -f worker`.
 
+## Lambda consumer (bonus: SQS-triggered Lambda with SAM)
+
+In production the patient-SMS consumer is an AWS Lambda. AWS's event source mapping long-polls
+`rapiddispatch-notifications` and calls `src/lambda/notifications.ts` with up to 10 messages.
+Each body is checked with the shared schema (`src/events/schema.ts`) and handed to the same
+`notificationHandler` the worker uses. A record that fails is returned in `batchItemFailures`,
+so only it is retried after the 30 s visibility timeout; after 3 receives SQS moves it to
+`rapiddispatch-notifications-dlq`. AWS deletes the records that succeed. The API only publishes.
+
+```
+API (Render) --SendMessage--> SQS --3 failed receives--> DLQ
+                               | event source mapping (AWS polls)
+                               v
+                     Lambda rapiddispatch-notifications --> [SMS] lines in CloudWatch
+```
+
+| File                                     | What                                                       |
+| ---------------------------------------- | ---------------------------------------------------------- |
+| `src/lambda/notifications.ts`            | `handler(SQSEvent)`: partial batch failures                |
+| `../infra/lambda/template.yaml`          | SAM: function (Node 22, arm64, 128 MB, 10 s), SQS trigger  |
+| `../infra/lambda/samconfig.toml`         | Stack name `rapiddispatch-notifications`, `ap-southeast-1` |
+| `../infra/lambda/events/sqs-sample.json` | One good and one bad record, for `sam local invoke`        |
+
+**Deploy** (needs the AWS CLI, the SAM CLI and a profile allowed to create CloudFormation stacks,
+Lambda functions, IAM roles, log groups and the SAM artifacts bucket; not the Render key):
+
+```bash
+cd backend && npm run build:lambda        # esbuild -> dist-lambda/notifications.mjs
+cd ../infra/lambda
+sam deploy --parameter-overrides \
+  QueueArn=arn:aws:sqs:ap-southeast-1:<account-id>:rapiddispatch-notifications
+```
+
+Then set `SQS_CONSUMER_IN_API=false` on the API (otherwise the API and the Lambda compete for
+messages; nothing breaks, but the SMS lines split between two log streams). Watch the SMS with
+`sam logs -n NotificationsFunction --stack-name rapiddispatch-notifications --tail`.
+
+Try it locally without AWS: `sam local invoke NotificationsFunction -e events/sqs-sample.json`
+(from `infra/lambda`, after `npm run build:lambda`): the first record logs an SMS, the second
+comes back in `batchItemFailures`.
+
+**Roll back** to the in-API consumer: `sam delete --stack-name rapiddispatch-notifications`, then
+`SQS_CONSUMER_IN_API=true` on the API. The queue and its messages are untouched either way.
+
+Trade-offs: the SMS log moves to CloudWatch; the first message after an idle spell waits for a
+cold start (a few hundred ms); the event source mapping polls SQS around the clock (about half of
+SQS's 1M free requests a month). Concurrency is capped at 2, plenty for this traffic. Docker
+Compose keeps the `worker` against LocalStack, so the one-command local run is unchanged.
+
 ## Layout
 
 ```
 src/
   server.ts      entry: config -> migrate + seed -> listen, graceful shutdown
   worker.ts      entry: notification worker (SQS long-poll -> SMS log line)
+  lambda/        SQS-triggered Lambda entry (same handler, partial batch failures)
   app.ts         builds the Express app without listening (tests use it in-process)
   config/        env parsing and validation (zod)
   modules/       one folder per feature: *.routes.ts -> *.service.ts -> *.repository.ts,

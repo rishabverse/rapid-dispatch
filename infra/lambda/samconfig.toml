@@ -1,0 +1,10 @@
+# Defaults for `sam deploy` (run from infra/lambda). QueueArn is not stored
+# here: pass it with --parameter-overrides or answer --guided once.
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "rapiddispatch-notifications"
+region = "ap-southeast-1"
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+confirm_changeset = true
