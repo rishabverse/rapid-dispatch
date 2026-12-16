@@ -173,8 +173,9 @@ container in place of the Lambda, and the web app behind nginx.
 | Tests for status rules and assignment       | [`backend/test/`](backend/test)                                                                                                  |
 
 All endpoints live under `/api/v1` (for example `POST /api/v1/bookings`). This is a deliberate
-change from the paths in the brief, so a breaking change can ship as v2 later. `/health` stays
-at the root.
+change from the paths in the brief, so a breaking change can ship as v2 later. The brief's paths
+still work: `/bookings…`, `/ambulances` and the others answer `308` to the same path under
+`/api/v1`, keeping the method and body (`curl -L` follows it). `/health` stays at the root.
 
 ## Design choices
 
@@ -208,7 +209,8 @@ at-least-once delivery, a consumer in another process) only shows up with a real
 are published after the commit, so an SMS never goes out for a rolled-back change; duplicates
 are skipped by a fixed event id. → [Events and the queue](backend/README.md#events-and-the-queue)
 
-**Dispatcher page.** One column per status with critical bookings first, TanStack Query polling
+**Dispatcher page.** One column per status with critical bookings at the top of every column (then
+urgent, then normal), TanStack Query polling
 every 3 s, and API error codes mapped to clear messages. Pages: board, booking detail (history
 and patient SMS), fleet, daily summary. → [frontend/README.md](frontend/README.md)
 

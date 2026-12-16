@@ -30,12 +30,12 @@ npm run dev            # http://localhost:5173
 
 ## Pages
 
-| Route           | Page                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------ |
-| `/`             | Board: one column per status, critical first, new booking form, assign / next status |
-| `/bookings/:id` | Booking detail: status history, patient SMS, actions                                 |
-| `/ambulances`   | Fleet: every ambulance, its status and current booking                               |
-| `/summary`      | Daily summary: counts per status and priority, average time to pickup                |
+| Route           | Page                                                                                                 |
+| --------------- | ---------------------------------------------------------------------------------------------------- |
+| `/`             | Board: one column per status, critical first in every column, new booking form, assign / next status |
+| `/bookings/:id` | Booking detail: status history, patient SMS, actions                                                 |
+| `/ambulances`   | Fleet: every ambulance, its status and current booking                                               |
+| `/summary`      | Daily summary: counts per status and priority, average time to pickup                                |
 
 ## Scripts
 

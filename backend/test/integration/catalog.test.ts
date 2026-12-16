@@ -90,11 +90,44 @@ describe('cross-cutting HTTP behaviour', () => {
     });
   });
 
-  it('serves the API only under /api/v1', async () => {
+  it('redirects the brief’s unversioned paths to /api/v1 with 308, keeping the query', async () => {
     expect((await ctx.api.get('/api/v1/hospitals')).status).toBe(200);
-    const old = await ctx.api.get('/hospitals');
-    expect(old.status).toBe(404);
-    expect(old.body.error.code).toBe('ROUTE_NOT_FOUND');
+    const get = await ctx.api.get('/bookings?status=requested&page=2');
+    expect(get.status).toBe(308);
+    expect(get.headers.location).toBe('/api/v1/bookings?status=requested&page=2');
+    const assign = await ctx.api.post('/bookings/3f2b1c4e-0000-4000-8000-000000000000/assign');
+    expect(assign.status).toBe(308);
+    expect(assign.headers.location).toBe(
+      '/api/v1/bookings/3f2b1c4e-0000-4000-8000-000000000000/assign',
+    );
+    expect((await ctx.api.patch('/bookings/x/status').send({ status: 'en_route' })).status).toBe(
+      308,
+    );
+    for (const path of ['/ambulances', '/hospitals', '/reports/daily-summary']) {
+      expect((await ctx.api.get(path)).headers.location).toBe(`/api/v1${path}`);
+    }
+  });
+
+  it('follows the redirect for a POST, body included', async () => {
+    const hospitals = await ctx.api.get('/api/v1/hospitals');
+    const body = {
+      patientName: 'Redirect Check',
+      phone: '9876500099',
+      pickup: { latitude: 17.4, longitude: 78.45 },
+      priority: 'normal',
+      hospitalId: hospitals.body.data[0].id,
+    };
+    const first = await ctx.api.post('/bookings').send(body);
+    expect(first.status).toBe(308);
+    const followed = await ctx.api.post(first.headers.location as string).send(body);
+    expect(followed.status).toBe(201);
+    expect(followed.body.patientName).toBe('Redirect Check');
+  });
+
+  it('still answers 404 for paths that are not the brief’s', async () => {
+    const res = await ctx.api.get('/patients');
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe('ROUTE_NOT_FOUND');
   });
 
   it('serves the docs under /api/v1 and redirects the old paths', async () => {
