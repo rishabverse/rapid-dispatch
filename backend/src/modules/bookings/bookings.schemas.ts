@@ -176,4 +176,3 @@ export const UpdateStatusBody = z
     message: 'reason is only allowed when cancelling',
     path: ['reason'],
   });
-export type UpdateStatusInput = z.output<typeof UpdateStatusBody>;

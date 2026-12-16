@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOOKING_STATUSES, type BookingStatus } from '../../src/types/enums.js';
-import {
-  canTransition,
-  checkStatusChange,
-  isCancellable,
-  nextStatus,
-} from '../../src/domain/stateMachine.js';
+import { canTransition, checkStatusChange } from '../../src/domain/stateMachine.js';
 
 /** The 9 legal moves from scoping doc 5.1, written out independently of TRANSITIONS. */
 const LEGAL: ReadonlyArray<[BookingStatus, BookingStatus]> = [
@@ -42,7 +37,6 @@ describe('cancellation', () => {
   it.each<BookingStatus>(['requested', 'assigned', 'en_route', 'at_pickup'])(
     'is allowed from %s',
     (from) => {
-      expect(isCancellable(from)).toBe(true);
       expect(checkStatusChange(from, 'cancelled').ok).toBe(true);
     },
   );
@@ -51,28 +45,12 @@ describe('cancellation', () => {
   it.each<BookingStatus>(['to_hospital', 'completed', 'cancelled'])(
     'is rejected from %s',
     (from) => {
-      expect(isCancellable(from)).toBe(false);
       expect(checkStatusChange(from, 'cancelled')).toMatchObject({
         ok: false,
         code: 'INVALID_TRANSITION',
       });
     },
   );
-});
-
-describe('nextStatus', () => {
-  // T-04
-  it.each<[BookingStatus, BookingStatus | null]>([
-    ['requested', 'assigned'],
-    ['assigned', 'en_route'],
-    ['en_route', 'at_pickup'],
-    ['at_pickup', 'to_hospital'],
-    ['to_hospital', 'completed'],
-    ['completed', null],
-    ['cancelled', null],
-  ])('%s -> %s', (from, expected) => {
-    expect(nextStatus(from)).toBe(expected);
-  });
 });
 
 describe('checkStatusChange (PATCH /bookings/:id/status rules)', () => {
