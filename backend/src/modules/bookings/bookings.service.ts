@@ -9,7 +9,7 @@ import {
   type NotificationEventType,
 } from '../../domain/notifications.js';
 import { TRANSITIONS, checkStatusChange } from '../../domain/stateMachine.js';
-import { AppError, notFound } from '../../errors.js';
+import { AppError, notFound } from '../../shared/errors.js';
 import type { EventPublisher } from '../../events/queue.js';
 import type {
   AssignResponse,

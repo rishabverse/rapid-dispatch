@@ -1,7 +1,7 @@
 import cors from 'cors';
 import express, { Router, type Express } from 'express';
 import type { Pool } from 'pg';
-import { docsRoutes } from './docs/docs.routes.js';
+import { docsRoutes } from './openapi/docs.routes.js';
 import { DEFAULT_ETA_OPTIONS, type EtaOptions } from './domain/eta.js';
 import { noopPublisher, type EventPublisher } from './events/queue.js';
 import { errorHandler, routeNotFound } from './middleware/errorHandler.js';

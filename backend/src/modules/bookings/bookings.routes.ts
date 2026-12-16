@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import type { EtaOptions } from '../../domain/eta.js';
 import type { EventPublisher } from '../../events/queue.js';
-import { IdParam, parseOrThrow } from '../../validation.js';
+import { IdParam, parseOrThrow } from '../../shared/validation.js';
 import { CreateBookingBody, ListBookingsQuery, UpdateStatusBody } from './bookings.schemas.js';
 import {
   assignBooking,

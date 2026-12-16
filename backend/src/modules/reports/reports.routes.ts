@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Pool } from 'pg';
 import type { DailySummary } from '../../types/api.js';
-import { parseOrThrow } from '../../validation.js';
+import { parseOrThrow } from '../../shared/validation.js';
 import { DailySummaryQuery, todayInIst } from './reports.schemas.js';
 import { dailySummary } from './reports.service.js';
 
