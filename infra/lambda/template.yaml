@@ -1,0 +1,55 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  RapidDispatch patient-SMS consumer: a Lambda triggered by the existing SQS
+  queue. Build the bundle first (cd backend && npm run build:lambda), then
+  sam deploy from this folder. See backend/README.md, "Lambda consumer".
+
+Parameters:
+  QueueArn:
+    Type: String
+    Description: >
+      ARN of the existing rapiddispatch-notifications queue (its DLQ and
+      maxReceiveCount=3 are set on the queue itself), e.g.
+      arn:aws:sqs:ap-southeast-1:123456789012:rapiddispatch-notifications
+
+Resources:
+  NotificationsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: rapiddispatch-notifications
+      Description: Logs the patient SMS for booking events from SQS
+      CodeUri: ../../backend/dist-lambda
+      Handler: notifications.handler
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      MemorySize: 128
+      # Must stay below the queue's 30 s visibility timeout.
+      Timeout: 10
+      LoggingConfig:
+        LogGroup: !Ref LogGroup
+      Events:
+        NotificationsQueue:
+          Type: SQS
+          Properties:
+            Queue: !Ref QueueArn
+            BatchSize: 10
+            # Retry only the messages that failed, not the whole batch.
+            FunctionResponseTypes: [ReportBatchItemFailures]
+            ScalingConfig:
+              MaximumConcurrency: 2
+      # SAM adds the SQS poller permissions for QueueArn (receive, delete,
+      # get attributes) to the function's role; nothing else is granted.
+
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/rapiddispatch-notifications
+      RetentionInDays: 14
+
+Outputs:
+  FunctionName:
+    Value: !Ref NotificationsFunction
+  LogGroup:
+    Description: Where the [SMS] lines appear
+    Value: !Ref LogGroup
