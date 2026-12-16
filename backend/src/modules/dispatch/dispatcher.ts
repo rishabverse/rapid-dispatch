@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import type { EtaOptions } from '../../domain/eta.js';
-import { AppError } from '../../errors.js';
+import { AppError } from '../../shared/errors.js';
 import type { EventPublisher } from '../../events/queue.js';
 import { findWaitingBookingIds } from '../bookings/bookings.repository.js';
 import { assignBooking } from '../bookings/bookings.service.js';

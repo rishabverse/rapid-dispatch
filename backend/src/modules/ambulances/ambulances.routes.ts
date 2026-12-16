@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Pool } from 'pg';
 import type { Ambulance, ListResponse } from '../../types/api.js';
-import { parseOrThrow } from '../../validation.js';
+import { parseOrThrow } from '../../shared/validation.js';
 import { listAmbulances } from './ambulances.repository.js';
 import { ListAmbulancesQuery } from './ambulances.schemas.js';
 

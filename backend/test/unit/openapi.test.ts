@@ -1,7 +1,7 @@
 import pg from 'pg';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { openApiDocument } from '../../src/docs/openapi.js';
+import { openApiDocument } from '../../src/openapi/openapi.js';
 import { SEED_HOSPITALS } from '../../src/db/seedData.js';
 import { CreateBookingBody } from '../../src/modules/bookings/bookings.schemas.js';
 

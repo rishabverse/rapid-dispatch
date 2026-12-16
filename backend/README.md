@@ -16,7 +16,7 @@ npm run dev:worker   # only with QUEUE_DRIVER=sqs: consumes the queue, logs pati
 **API docs: http://localhost:4000/api/v1/docs** (Swagger UI; `/` and `/docs` redirect there). Every
 endpoint has "Try it out" with a working example. The raw OpenAPI 3.1 spec is at
 `/api/v1/openapi.json`, written in
-[`src/docs/openapi.ts`](src/docs/openapi.ts); a unit test fails if a route is added without
+[`src/openapi/openapi.ts`](src/openapi/openapi.ts); a unit test fails if a route is added without
 being documented.
 
 Or open [`requests.http`](requests.http) in VS Code (REST Client extension) to click through every
@@ -233,10 +233,10 @@ src/
   events/        queue interfaces, in-memory and SQS implementations, notification handler
   db/            pool, transaction helper, migration runner, seed, CLI
   middleware/    error handler, require-JSON, request log
-  docs/          OpenAPI spec + Swagger UI routes
+  openapi/       OpenAPI spec + Swagger UI routes
   types/         enums + API contract (src/types/api.ts); the frontend mirrors these
-  errors.ts      AppError
-  validation.ts  zod -> 400 with per-field messages
+  shared/        cross-cutting helpers: errors.ts (AppError, the error envelope's source),
+                 validation.ts (zod -> 400 with per-field messages)
 migrations/      plain SQL, applied in filename order
 test/unit/       domain tests, no infrastructure needed
 test/integration/ API + database tests (Supertest, rapiddispatch_test database)

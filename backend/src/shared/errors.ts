@@ -1,4 +1,4 @@
-import type { ErrorCode } from './types/api.js';
+import type { ErrorCode } from '../types/api.js';
 
 /**
  * An expected, client-facing error. Thrown anywhere below the routes and

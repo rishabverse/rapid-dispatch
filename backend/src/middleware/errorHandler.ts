@@ -1,5 +1,5 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
-import { AppError, notFound } from '../errors.js';
+import { AppError, notFound } from '../shared/errors.js';
 import type { ApiErrorBody } from '../types/api.js';
 
 /** Unknown routes become a 404 in the standard envelope. */
