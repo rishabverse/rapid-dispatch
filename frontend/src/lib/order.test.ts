@@ -22,17 +22,19 @@ describe('orderColumn', () => {
     ]);
   });
 
-  it('puts the most recent change on top in every other column, whatever the priority', () => {
+  it('puts critical first in every other column, most recent change first within a priority', () => {
     const cards = [
-      makeBooking({ patientName: 'critical 10:00', priority: 'critical', updatedAt: at('10:00') }),
       makeBooking({ patientName: 'normal 10:20', priority: 'normal', updatedAt: at('10:20') }),
+      makeBooking({ patientName: 'critical 10:00', priority: 'critical', updatedAt: at('10:00') }),
       makeBooking({ patientName: 'urgent 10:10', priority: 'urgent', updatedAt: at('10:10') }),
+      makeBooking({ patientName: 'critical 10:15', priority: 'critical', updatedAt: at('10:15') }),
     ];
     for (const status of ['assigned', 'en_route', 'at_pickup', 'to_hospital'] as const) {
       expect(orderColumn(status, cards).map((b) => b.patientName)).toEqual([
-        'normal 10:20',
-        'urgent 10:10',
+        'critical 10:15',
         'critical 10:00',
+        'urgent 10:10',
+        'normal 10:20',
       ]);
     }
   });

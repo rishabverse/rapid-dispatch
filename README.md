@@ -208,7 +208,8 @@ at-least-once delivery, a consumer in another process) only shows up with a real
 are published after the commit, so an SMS never goes out for a rolled-back change; duplicates
 are skipped by a fixed event id. → [Events and the queue](backend/README.md#events-and-the-queue)
 
-**Dispatcher page.** One column per status with critical bookings first, TanStack Query polling
+**Dispatcher page.** One column per status with critical bookings at the top of every column (then
+urgent, then normal), TanStack Query polling
 every 3 s, and API error codes mapped to clear messages. Pages: board, booking detail (history
 and patient SMS), fleet, daily summary. → [frontend/README.md](frontend/README.md)
 
