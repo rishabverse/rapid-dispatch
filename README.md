@@ -173,8 +173,9 @@ container in place of the Lambda, and the web app behind nginx.
 | Tests for status rules and assignment       | [`backend/test/`](backend/test)                                                                                                  |
 
 All endpoints live under `/api/v1` (for example `POST /api/v1/bookings`). This is a deliberate
-change from the paths in the brief, so a breaking change can ship as v2 later. `/health` stays
-at the root.
+change from the paths in the brief, so a breaking change can ship as v2 later. The brief's paths
+still work: `/bookings…`, `/ambulances` and the others answer `308` to the same path under
+`/api/v1`, keeping the method and body (`curl -L` follows it). `/health` stays at the root.
 
 ## Design choices
 

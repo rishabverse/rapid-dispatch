@@ -71,8 +71,10 @@ test fails if a route is added without being documented. [`requests.http`](reque
 
 Every endpoint is versioned in the path: **`/api/v1`**. Additive changes stay in v1; a breaking
 change would ship as `/api/v2` alongside it. `/health` stays at the root because it is for the
-platform's health checks, not for clients. Unversioned paths such as `/bookings` return
-`404 ROUTE_NOT_FOUND`.
+platform's health checks, not for clients. The brief's unversioned paths (`/bookings…`,
+`/ambulances`, `/hospitals`, `/reports…`) answer `308 Permanent Redirect` to the same path and
+query under `/api/v1`; 308 keeps the method and body, so `curl -L -X POST /bookings` works. Any
+other unknown path is `404 ROUTE_NOT_FOUND`.
 
 | Method | Path                                   | Notes                                                                                 |
 | ------ | -------------------------------------- | ------------------------------------------------------------------------------------- |

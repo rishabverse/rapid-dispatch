@@ -20,6 +20,9 @@ import { reportRoutes } from './modules/reports/reports.routes.js';
  */
 export const API_PREFIX = '/api/v1';
 
+/** Resource paths as written in the brief, without the version prefix. */
+const BRIEF_PATHS = ['/bookings', '/ambulances', '/hospitals', '/reports'];
+
 export interface AppDeps {
   pool: Pool;
   /** Allowed CORS origins (the dispatcher UI). */
@@ -62,6 +65,10 @@ export function createApp(deps: AppDeps): Express {
   v1.use(hospitalRoutes(deps.pool));
   v1.use(reportRoutes(deps.pool));
   app.use(API_PREFIX, v1);
+
+  // The brief's unversioned paths (/bookings, /bookings/:id/assign, ...)
+  // redirect to v1. 308 keeps the method and body, so POST and PATCH work too.
+  app.use(BRIEF_PATHS, (req, res) => res.redirect(308, API_PREFIX + req.originalUrl));
 
   app.use(routeNotFound);
   app.use(errorHandler);
