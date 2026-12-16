@@ -9,6 +9,7 @@ import {
 } from '@aws-sdk/client-sqs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DomainEvent } from '../../src/domain/notifications.js';
+import { createApiPublisher, startApiConsumer } from '../../src/events/index.js';
 import { createNotificationHandler } from '../../src/events/notificationHandler.js';
 import { SqsConsumer, SqsPublisher, createSqsClient } from '../../src/events/sqs.js';
 
@@ -102,6 +103,38 @@ describe.skipIf(!reachable)('SQS on LocalStack', () => {
     }
     expect(lines[0]).toMatch(/^\[SMS\] to=\+91 98XXXXX210 event=booking\.assigned /);
     expect(lines[1]).toBe(`[SMS] skipped duplicate event=booking.assigned id=${event.eventId}`);
+    expect(await depth(queueUrl)).toBe(0);
+  });
+
+  it('with SQS_CONSUMER_IN_API the API publishes and consumes on its own', async () => {
+    expect(
+      startApiConsumer({
+        driver: 'sqs',
+        region: 'ap-south-1',
+        endpoint: ENDPOINT,
+        queueUrl,
+        consumeInApi: false,
+      }),
+    ).toBeNull(); // flag off: the worker's job
+
+    const config = {
+      driver: 'sqs',
+      region: 'ap-south-1',
+      endpoint: ENDPOINT,
+      queueUrl,
+      consumeInApi: true,
+    } as const;
+    const lines: string[] = [];
+    const consumer = startApiConsumer(config, { waitTimeSeconds: 1, log: (l) => lines.push(l) })!;
+    const api = createApiPublisher(config);
+    try {
+      await api.events.publish({ ...event, eventId: `booking.assigned:${randomUUID()}` });
+      await vi.waitFor(() => expect(lines).toHaveLength(1), { timeout: 10_000 });
+    } finally {
+      await consumer.close();
+      await api.close();
+    }
+    expect(lines[0]).toMatch(/^\[SMS\] to=\+91 98XXXXX210 event=booking\.assigned /);
     expect(await depth(queueUrl)).toBe(0);
   });
 

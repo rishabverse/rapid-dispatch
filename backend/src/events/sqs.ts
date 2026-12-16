@@ -96,6 +96,8 @@ export class SqsConsumer implements EventConsumer {
       /** Pause after a failed receive (queue unreachable), ms. */
       retryDelayMs?: number;
       log?: Pick<Console, 'log' | 'error'>;
+      /** Log prefix: "worker" in the worker process, "api" when the API consumes. */
+      label?: string;
     } = {},
   ) {}
 
@@ -115,6 +117,10 @@ export class SqsConsumer implements EventConsumer {
     return this.options.log ?? console;
   }
 
+  private get tag() {
+    return `[${this.options.label ?? 'worker'}]`;
+  }
+
   private async run(handler: EventHandler): Promise<void> {
     while (this.running) {
       let messages: Message[];
@@ -132,7 +138,7 @@ export class SqsConsumer implements EventConsumer {
         messages = res.Messages ?? [];
       } catch (err) {
         if (!this.running) break; // stop() aborted the long poll
-        this.log.error('[worker] receive failed, retrying:', errorText(err));
+        this.log.error(`${this.tag} receive failed, retrying:`, errorText(err));
         await sleep(this.options.retryDelayMs ?? 5_000);
         continue;
       }
@@ -148,7 +154,7 @@ export class SqsConsumer implements EventConsumer {
       event = DomainEventSchema.parse(JSON.parse(message.Body ?? ''));
     } catch {
       this.log.error(
-        `[worker] message ${message.MessageId} is not a valid event (receive ${receives}); ` +
+        `${this.tag} message ${message.MessageId} is not a valid event (receive ${receives}); ` +
           'leaving it for the dead-letter queue',
       );
       return;
@@ -157,7 +163,7 @@ export class SqsConsumer implements EventConsumer {
       await handler(event);
     } catch (err) {
       this.log.error(
-        `[worker] ${event.type} ${event.eventId} failed (receive ${receives}), will retry:`,
+        `${this.tag} ${event.type} ${event.eventId} failed (receive ${receives}), will retry:`,
         errorText(err),
       );
       return;
@@ -169,7 +175,7 @@ export class SqsConsumer implements EventConsumer {
     } catch (err) {
       // Handled but not deleted: SQS will deliver it again and the
       // handler's de-duplication skips it.
-      this.log.error(`[worker] could not delete ${event.eventId}:`, errorText(err));
+      this.log.error(`${this.tag} could not delete ${event.eventId}:`, errorText(err));
     }
   }
 }

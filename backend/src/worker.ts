@@ -16,6 +16,13 @@ if (config.driver !== 'sqs') {
   process.exit(1);
 }
 
+if (config.consumeInApi) {
+  console.warn(
+    '[worker] SQS_CONSUMER_IN_API=true: the API consumes this queue too. Both work ' +
+      '(SQS hands each message to one of them), but one consumer is enough.',
+  );
+}
+
 const client = createSqsClient({ ...config, role: 'consumer' });
 const consumer = new SqsConsumer(client, config.queueUrl);
 consumer.start(createNotificationHandler());

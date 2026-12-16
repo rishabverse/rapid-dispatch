@@ -150,6 +150,12 @@ a log line in the worker, with the phone masked:
 - **Queue.** `EventPublisher` / `EventConsumer` interfaces, picked by `QUEUE_DRIVER`:
   `memory` (default; tests and a single-process dev run, where the API logs the SMS itself) or
   `sqs` (Docker Compose: the API publishes to LocalStack, the `worker` service long-polls).
+- **Who consumes.** The `worker` process (`node dist/worker.js`) by default. With
+  `SQS_CONSUMER_IN_API=true` the API starts the same `SqsConsumer` and handler itself, for
+  hosts with no background workers (Render's free plan). Messages stay durable in SQS either
+  way: one the API had in hand when it stopped is delivered again after the visibility
+  timeout. A separate worker is still the better shape when the host allows it: a slow SMS
+  provider cannot take CPU from dispatch, and workers scale on their own.
 - **Retries.** The worker deletes a message only after handling it. A failure leaves it to
   reappear after the 30 s visibility timeout; after 3 receives SQS moves it to
   `rapiddispatch-notifications-dlq`. Malformed messages take the same path.

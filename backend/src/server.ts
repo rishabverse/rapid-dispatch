@@ -6,7 +6,7 @@ import { loadConfig } from './config/index.js';
 import { runMigrations } from './db/migrate.js';
 import { createPool } from './db/pool.js';
 import { seed } from './db/seed.js';
-import { createApiPublisher } from './events/index.js';
+import { createApiPublisher, startApiConsumer } from './events/index.js';
 import { createDispatcher } from './modules/dispatch/dispatcher.js';
 
 const config = loadConfig();
@@ -22,6 +22,10 @@ console.log(
 const queue = createApiPublisher(config.queue);
 console.log(`[api] patient SMS events: ${queue.description}`);
 const { events } = queue;
+
+// Free hosts have no background worker: the API consumes the SQS queue itself.
+const consumer = startApiConsumer(config.queue);
+if (consumer) console.log(`[api] SMS consumer: ${consumer.description}`);
 
 // Auto-dispatch: 0 turns it off entirely (no sweep, no kicks).
 const dispatcher =
@@ -48,11 +52,15 @@ const server = app.listen(config.port, (error) => {
   console.log(`[api] listening on http://localhost:${config.port}`);
 });
 
-/** Stop accepting requests, let in-flight ones finish, then close the pool. */
+/**
+ * Stop accepting requests, let in-flight ones finish, stop the consumer after
+ * its batch in hand, then close the queue and the pool.
+ */
 function shutdown(signal: string): void {
   console.log(`[api] ${signal} received, shutting down`);
   server.close(() => {
     void (dispatcher?.stop() ?? Promise.resolve())
+      .then(() => consumer?.close())
       .then(() => Promise.allSettled([queue.close(), pool.end()]))
       .finally(() => process.exit(0));
   });

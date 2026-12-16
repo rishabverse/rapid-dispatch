@@ -16,6 +16,12 @@ const QueueEnvSchema = z
     AWS_REGION: z.string().min(1).default('ap-south-1'),
     SQS_ENDPOINT: z.url().optional(),
     SQS_QUEUE_URL: z.url().optional(),
+    // "true": the API also consumes the queue (no separate worker process),
+    // for hosts with no background workers, such as Render's free plan.
+    SQS_CONSUMER_IN_API: z
+      .enum(['true', 'false'], { error: 'must be "true" or "false"' })
+      .default('false')
+      .transform((v) => v === 'true'),
   })
   .refine((e) => e.QUEUE_DRIVER !== 'sqs' || e.SQS_QUEUE_URL, {
     path: ['SQS_QUEUE_URL'],
@@ -30,6 +36,8 @@ export type QueueConfig =
       /** LocalStack (http://localstack:4566); unset means real AWS. */
       endpoint: string | undefined;
       queueUrl: string;
+      /** The API runs the consumer itself instead of a separate worker. */
+      consumeInApi: boolean;
     };
 
 export interface Config {
@@ -64,7 +72,13 @@ export function loadQueueConfig(env: NodeJS.ProcessEnv = process.env): QueueConf
   const e = parseEnv(QueueEnvSchema, env);
   return e.QUEUE_DRIVER === 'memory'
     ? { driver: 'memory' }
-    : { driver: 'sqs', region: e.AWS_REGION, endpoint: e.SQS_ENDPOINT, queueUrl: e.SQS_QUEUE_URL! };
+    : {
+        driver: 'sqs',
+        region: e.AWS_REGION,
+        endpoint: e.SQS_ENDPOINT,
+        queueUrl: e.SQS_QUEUE_URL!,
+        consumeInApi: e.SQS_CONSUMER_IN_API,
+      };
 }
 
 /**
