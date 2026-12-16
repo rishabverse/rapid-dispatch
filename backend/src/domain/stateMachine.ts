@@ -24,16 +24,6 @@ export function canTransition(from: BookingStatus, to: BookingStatus): boolean {
   return TRANSITIONS[from].includes(to);
 }
 
-/** The next forward step (never `cancelled`), or null once the booking is finished. */
-export function nextStatus(from: BookingStatus): BookingStatus | null {
-  return TRANSITIONS[from].find((s) => s !== 'cancelled') ?? null;
-}
-
-/** Statuses from which a booking can still be cancelled. */
-export function isCancellable(from: BookingStatus): boolean {
-  return canTransition(from, 'cancelled');
-}
-
 /** Result of checking a PATCH /bookings/:id/status request (scoping doc 5.2). */
 export type StatusChangeCheck =
   | {

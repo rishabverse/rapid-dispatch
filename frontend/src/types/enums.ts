@@ -33,8 +33,6 @@ export const BOOKING_STATUSES = [
 ] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
-export const TERMINAL_STATUSES: readonly BookingStatus[] = ['completed', 'cancelled'];
-
 /**
  * Statuses in which a booking holds an ambulance. Must match the WHERE clause
  * of the uq_one_active_booking_per_ambulance index.
